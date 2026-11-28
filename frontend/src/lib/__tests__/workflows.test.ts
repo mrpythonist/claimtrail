@@ -5,14 +5,16 @@ import {
   createWorkflow,
   deleteWorkflow,
   getWorkflowRun,
+  installWorkflowTemplate,
   listWorkflowRuns,
+  listWorkflowTemplates,
   listWorkflows,
   rejectWorkflowRun,
   retryWorkflowRun,
   testWorkflow,
   updateWorkflow,
 } from "../workflows";
-import type { Workflow, WorkflowRun } from "@/lib/types";
+import type { Workflow, WorkflowRun, WorkflowTemplate } from "@/lib/types";
 
 vi.mock("@/lib/api", () => {
   class ApiRequestError extends Error {
@@ -36,6 +38,7 @@ beforeEach(() => {
 const WORKFLOW: Workflow = {
   id: "wf-1",
   name: "High value review",
+  template_key: null,
   description: null,
   trigger: "claim.created",
   trigger_label: "Claim created",
@@ -195,6 +198,45 @@ describe("workflows client", () => {
     expect(mockedApiFetch).toHaveBeenCalledWith(
       "/workflows/runs/run-1/approve",
       expect.objectContaining({ method: "POST" }),
+    );
+  });
+});
+
+describe("workflow templates", () => {
+  const TEMPLATE: WorkflowTemplate = {
+    key: "toll_recovery",
+    name: "Toll Recovery",
+    description: "Recover toll charges from the broker.",
+    claim_category: "tolls",
+    claim_category_label: "Tolls",
+    trigger: "claim.created",
+    trigger_label: "Claim created",
+    conditions: [
+      { field: "claim.claim_category", operator: "equals", value: "tolls" },
+    ],
+    steps: [
+      { type: "evidence_check" },
+      { type: "approval", role: "operations_manager" },
+      { type: "prepare_package" },
+      { type: "notify" },
+    ],
+    installed: false,
+  };
+
+  it("lists expense recovery templates", async () => {
+    mockedApiFetch.mockResolvedValue({ data: [TEMPLATE] });
+    await expect(listWorkflowTemplates()).resolves.toEqual([TEMPLATE]);
+    expect(mockedApiFetch).toHaveBeenCalledWith("/workflows/templates");
+  });
+
+  it("installs a template and returns the created workflow", async () => {
+    mockedApiFetch.mockResolvedValue({ data: WORKFLOW });
+    await expect(installWorkflowTemplate("toll_recovery")).resolves.toEqual(
+      WORKFLOW,
+    );
+    expect(mockedApiFetch).toHaveBeenCalledWith(
+      "/workflows/templates/toll_recovery/install",
+      { method: "POST", body: JSON.stringify({}) },
     );
   });
 });

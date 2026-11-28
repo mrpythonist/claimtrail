@@ -5,6 +5,8 @@ import {
   balanceStatusLabel,
   generateReconciliationReport,
   getClaimBalance,
+  getReconciliationAging,
+  getReconciliationByCategory,
   getReconciliationReport,
   getReconciliationSummary,
   listLedgerPayments,
@@ -230,5 +232,50 @@ describe("reconciliation reports", () => {
       body: { period_start: "2026-11-01", period_end: "2026-11-30" },
     });
     expect(generated.id).toBe("rep-1");
+  });
+});
+
+describe("reconciliation by category and aging", () => {
+  it("fetches per-category totals", async () => {
+    mockedApiFetch.mockResolvedValueOnce({
+      data: [
+        {
+          claim_category: "tolls",
+          claim_category_label: "Tolls",
+          claims_count: 2,
+          requested_amount: "300.00",
+          approved_amount: "300.00",
+          paid_amount: "100.00",
+          outstanding_amount: "200.00",
+          currencies: ["USD"],
+        },
+      ],
+    });
+    const rows = await getReconciliationByCategory();
+    expect(mockedApiFetch).toHaveBeenCalledWith("/reconciliation/by-category");
+    expect(rows).toHaveLength(1);
+    expect(rows[0].outstanding_amount).toBe("200.00");
+  });
+
+  it("fetches the outstanding aging buckets", async () => {
+    mockedApiFetch.mockResolvedValueOnce({
+      data: {
+        organization_id: "org-1",
+        claims_count: 2,
+        total_outstanding_amount: "550.00",
+        currencies: ["USD"],
+        buckets: [
+          { key: "current", label: "0-30 days", claims_count: 1, outstanding_amount: "150.00" },
+          { key: "31_60", label: "31-60 days", claims_count: 0, outstanding_amount: "0.00" },
+          { key: "61_90", label: "61-90 days", claims_count: 0, outstanding_amount: "0.00" },
+          { key: "over_90", label: "Over 90 days", claims_count: 1, outstanding_amount: "400.00" },
+        ],
+      },
+    });
+    const aging = await getReconciliationAging();
+    expect(mockedApiFetch).toHaveBeenCalledWith("/reconciliation/aging");
+    expect(aging.total_outstanding_amount).toBe("550.00");
+    expect(aging.buckets).toHaveLength(4);
+    expect(aging.buckets[3].key).toBe("over_90");
   });
 });

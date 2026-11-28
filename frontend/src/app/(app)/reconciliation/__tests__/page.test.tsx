@@ -96,6 +96,38 @@ function mockLoad(
     if (url.startsWith("/reconciliation/summary")) {
       return Promise.resolve({ data: summary });
     }
+    if (url.startsWith("/reconciliation/by-category")) {
+      return Promise.resolve({
+        data: [
+          {
+            claim_category: "detention",
+            claim_category_label: "Detention",
+            claims_count: 1,
+            requested_amount: "250.00",
+            approved_amount: "200.00",
+            paid_amount: "120.00",
+            outstanding_amount: "80.00",
+            currencies: ["USD"],
+          },
+        ],
+      });
+    }
+    if (url.startsWith("/reconciliation/aging")) {
+      return Promise.resolve({
+        data: {
+          organization_id: "org-1",
+          claims_count: 1,
+          total_outstanding_amount: "80.00",
+          currencies: ["USD"],
+          buckets: [
+            { key: "current", label: "0-30 days", claims_count: 1, outstanding_amount: "80.00" },
+            { key: "31_60", label: "31-60 days", claims_count: 0, outstanding_amount: "0.00" },
+            { key: "61_90", label: "61-90 days", claims_count: 0, outstanding_amount: "0.00" },
+            { key: "over_90", label: "Over 90 days", claims_count: 0, outstanding_amount: "0.00" },
+          ],
+        },
+      });
+    }
     if (url.startsWith("/reconciliation/ledger")) {
       return Promise.resolve({ data: payments });
     }
@@ -124,9 +156,12 @@ describe("ReconciliationPage", () => {
       expect(screen.getByText("2026-11-01 to 2026-11-30")).toBeInTheDocument();
     });
 
-    expect(screen.getByText("80.00")).toBeInTheDocument();
+    expect(screen.getAllByText("80.00").length).toBeGreaterThan(0);
     expect(screen.getByText("Clean")).toBeInTheDocument();
     expect(screen.getByText("Generate report")).toBeInTheDocument();
+    expect(screen.getByText("Totals by charge category")).toBeInTheDocument();
+    expect(screen.getByText("Aging of outstanding amounts")).toBeInTheDocument();
+    expect(screen.getByText("0-30 days")).toBeInTheDocument();
   });
 
   it("shows empty states when nothing exists", async () => {

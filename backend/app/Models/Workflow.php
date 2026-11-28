@@ -31,6 +31,7 @@ class Workflow extends Model
     protected $fillable = [
         'organization_id',
         'name',
+        'template_key',
         'description',
         'trigger',
         'is_active',

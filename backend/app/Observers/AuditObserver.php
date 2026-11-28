@@ -11,6 +11,7 @@ use App\Models\DeadlineSetting;
 use App\Models\EmailTemplate;
 use App\Models\EventCategory;
 use App\Models\EvidenceFile;
+use App\Models\EvidenceRequirement;
 use App\Models\EvidenceTemplate;
 use App\Models\ExportTemplate;
 use App\Models\OrganizationBranding;
@@ -20,6 +21,7 @@ use App\Models\PartnerLink;
 use App\Models\ReferralCode;
 use App\Models\Shipment;
 use App\Models\ShipmentEvent;
+use App\Models\Workflow;
 use App\Services\AuditService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -118,6 +120,14 @@ class AuditObserver
         EmailTemplate::class => [
             'organization_id', 'partner_link_id', 'key',
             'subject', 'active',
+        ],
+        Workflow::class => [
+            'name', 'template_key', 'trigger', 'is_active',
+        ],
+        EvidenceRequirement::class => [
+            'event_category_id', 'claim_category',
+            'document_category', 'is_required', 'min_files',
+            'notes',
         ],
     ];
 

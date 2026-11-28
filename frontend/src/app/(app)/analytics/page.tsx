@@ -290,6 +290,12 @@ function AnalyticsContent({ org }: { org: Organization }) {
                   Carrier performance
                 </Link>
                 <Link
+                  href="/analytics/carrier-financials"
+                  className="text-sm font-medium text-sky-700 hover:underline"
+                >
+                  Carrier financials
+                </Link>
+                <Link
                   href="/analytics/event-types"
                   className="text-sm font-medium text-sky-700 hover:underline"
                 >

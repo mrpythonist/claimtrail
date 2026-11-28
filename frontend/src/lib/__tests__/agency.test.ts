@@ -12,6 +12,7 @@ import {
   deleteCommissionRule,
   deleteGrant,
   getAgencyDashboard,
+  getAgencyCarrierFinancials,
   getCarrierClaim,
   getCommissions,
   getConsolidatedReport,
@@ -415,5 +416,68 @@ describe("canManageAgency", () => {
     expect(canManageAgency("viewer")).toBe(false);
     expect(canManageAgency(null)).toBe(false);
     expect(canManageAgency(undefined)).toBe(false);
+  });
+});
+
+describe("agency carrier financials", () => {
+  it("fetches the consolidated per-carrier money totals with filters", async () => {
+    const report = {
+      agency_organization_id: "agency-1",
+      from: "2026-11-01",
+      to: "2026-11-30",
+      carriers: [
+        {
+          carrier_organization_id: "carrier-1",
+          carrier_organization_name: "Gamma Carriers",
+          from: "2026-11-01",
+          to: "2026-11-30",
+          carriers: [
+            {
+              carrier_id: "carrier-row-1",
+              carrier: "Gamma Carriers",
+              claims: 1,
+              requested_amount: "500.00",
+              approved_amount: "500.00",
+              paid_amount: "200.00",
+              outstanding_amount: "300.00",
+              currencies: ["USD"],
+              by_balance_status: { unpaid: 0, partial: 1, paid: 0, overpaid: 0 },
+              by_category: [],
+            },
+          ],
+          totals: {
+            claims: 1,
+            requested_amount: "500.00",
+            approved_amount: "500.00",
+            paid_amount: "200.00",
+            outstanding_amount: "300.00",
+            currencies: ["USD"],
+          },
+        },
+      ],
+      totals: {
+        claims: 1,
+        requested_amount: "500.00",
+        approved_amount: "500.00",
+        paid_amount: "200.00",
+        outstanding_amount: "300.00",
+        currencies: ["USD"],
+      },
+    };
+    mockedApiFetch.mockResolvedValueOnce({ data: report });
+    await expect(getAgencyCarrierFinancials()).resolves.toEqual(report);
+    expect(mockedApiFetch).toHaveBeenCalledWith(
+      "/agency/reports/carrier-financials",
+    );
+
+    mockedApiFetch.mockResolvedValueOnce({ data: report });
+    await getAgencyCarrierFinancials({
+      date_from: "2026-11-01",
+      date_to: "2026-11-30",
+      carrier_organization_id: "carrier-1",
+    });
+    expect(mockedApiFetch).toHaveBeenCalledWith(
+      "/agency/reports/carrier-financials?date_from=2026-11-01&date_to=2026-11-30&carrier_organization_id=carrier-1",
+    );
   });
 });

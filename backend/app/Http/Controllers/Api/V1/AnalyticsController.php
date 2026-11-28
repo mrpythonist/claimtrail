@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Organization;
 use App\Permission;
+use App\Services\CarrierFinancialService;
 use App\Services\ClaimAnalyticsService;
 use App\Services\EntitlementService;
 use Carbon\CarbonImmutable;
@@ -35,6 +36,7 @@ class AnalyticsController extends Controller
 {
     public function __construct(
         protected ClaimAnalyticsService $analytics,
+        protected CarrierFinancialService $carrierFinancials,
         protected EntitlementService $entitlements,
     ) {}
 
@@ -155,6 +157,23 @@ class AnalyticsController extends Controller
 
         return response()->json([
             'data' => $this->analytics->yearly($organization, $range['from'], $range['to']),
+        ]);
+    }
+
+    /**
+     * Carrier financial report (v2.1.2): money per carrier,
+     * from the reconciliation per-claim balances, with a
+     * per-category breakdown and balance-status counts. Same
+     * readers and the same plan gate as the other analytics
+     * endpoints.
+     */
+    public function carrierFinancials(Request $request): JsonResponse
+    {
+        $organization = $this->authorizeRead($request);
+        $range = $this->validateRange($request);
+
+        return response()->json([
+            'data' => $this->carrierFinancials->carrierFinancials($organization, $range['from'], $range['to']),
         ]);
     }
 

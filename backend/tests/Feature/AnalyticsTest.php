@@ -259,7 +259,7 @@ class AnalyticsTest extends TestCase
             ->assertOk()
             ->json('data');
 
-        $this->assertCount(7, $rows);
+        $this->assertCount(14, $rows);
 
         $detention = collect($rows)->firstWhere('category', 'detention');
         $this->assertSame('Detention', $detention['category_label']);
@@ -273,6 +273,12 @@ class AnalyticsTest extends TestCase
         $empty = collect($rows)->firstWhere('category', 'additional_stop');
         $this->assertSame(0, $empty['claims']);
         $this->assertNull($empty['recovery_rate_vs_requested']);
+
+        // The v2.1.2 charge categories appear too, with no
+        // claims in the range.
+        $tolls = collect($rows)->firstWhere('category', 'tolls');
+        $this->assertSame('Tolls', $tolls['category_label']);
+        $this->assertSame(0, $tolls['claims']);
 
         $lumper = collect($rows)->firstWhere('category', 'lumper');
         $this->assertEquals(100.0, $lumper['rejection_rate']);

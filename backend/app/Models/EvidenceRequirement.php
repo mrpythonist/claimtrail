@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\ClaimCategory;
 use App\EvidenceDocumentCategory;
 use App\Models\Concerns\BelongsToOrganization;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -14,13 +15,16 @@ class EvidenceRequirement extends Model
 
     protected $attributes = [
         'is_required' => true,
+        'min_files' => 1,
     ];
 
     protected $fillable = [
         'organization_id',
         'event_category_id',
+        'claim_category',
         'document_category',
         'is_required',
+        'min_files',
         'notes',
         'created_by',
     ];
@@ -28,8 +32,10 @@ class EvidenceRequirement extends Model
     protected function casts(): array
     {
         return [
+            'claim_category' => ClaimCategory::class,
             'document_category' => EvidenceDocumentCategory::class,
             'is_required' => 'boolean',
+            'min_files' => 'integer',
         ];
     }
 

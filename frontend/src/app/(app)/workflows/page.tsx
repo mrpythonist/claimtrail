@@ -12,7 +12,13 @@ import { Table, TableCell } from "@/components/ui/Table";
 import { ApiRequestError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { canManageWorkflows } from "@/lib/permissions";
-import type { Organization, WorkflowCondition, WorkflowRun, WorkflowStep } from "@/lib/types";
+import type {
+  Organization,
+  WorkflowCondition,
+  WorkflowRun,
+  WorkflowStep,
+  WorkflowTemplate,
+} from "@/lib/types";
 import {
   WORKFLOW_CONDITION_FIELDS,
   WORKFLOW_CONDITION_OPERATORS,
@@ -21,7 +27,9 @@ import {
   approveWorkflowRun,
   createWorkflow,
   deleteWorkflow,
+  installWorkflowTemplate,
   listWorkflowRuns,
+  listWorkflowTemplates,
   listWorkflows,
   rejectWorkflowRun,
   retryWorkflowRun,
@@ -77,6 +85,10 @@ function WorkflowsContent({ org }: { org: Organization }) {
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [busyRunId, setBusyRunId] = useState<string | null>(null);
+  const [templates, setTemplates] = useState<WorkflowTemplate[]>([]);
+  const [templatesLoading, setTemplatesLoading] = useState(true);
+  const [templatesError, setTemplatesError] = useState<string | null>(null);
+  const [installingKey, setInstallingKey] = useState<string | null>(null);
 
   const [name, setName] = useState("");
   const [trigger, setTrigger] = useState("claim.created");
@@ -109,10 +121,44 @@ function WorkflowsContent({ org }: { org: Organization }) {
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
+    listWorkflowTemplates()
+      .then((items) => {
+        if (!cancelled) setTemplates(items);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setTemplatesError(
+            err instanceof ApiRequestError ? err.message : "Could not load workflow templates.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setTemplatesLoading(false);
+      });
     return () => {
       cancelled = true;
     };
   }, []);
+
+  async function installTemplate(key: string) {
+    setFormError(null);
+    setInstallingKey(key);
+    try {
+      const workflow = await installWorkflowTemplate(key);
+      setWorkflows((current) => [workflow, ...current]);
+      setTemplates((current) =>
+        current.map((template) =>
+          template.key === key ? { ...template, installed: true } : template,
+        ),
+      );
+    } catch (err: unknown) {
+      setFormError(
+        err instanceof ApiRequestError ? err.message : "Could not install the template.",
+      );
+    } finally {
+      setInstallingKey(null);
+    }
+  }
 
   useEffect(() => {
     if (selectedId === null) {
@@ -418,6 +464,55 @@ function WorkflowsContent({ org }: { org: Organization }) {
           </CardBody>
         </Card>
       ) : null}
+
+      <Card>
+        <CardHeader
+          title="Expense recovery templates"
+          description="Ready-made workflows, one per charge category. Installing a template creates an ordinary workflow that checks the evidence, asks an operations manager to approve it, prepares a draft claim package, and notifies the team. A template installs once while its workflow stays active."
+        />
+        <CardBody>
+          {templatesLoading ? (
+            <Spinner />
+          ) : templatesError ? (
+            <Alert tone="error">{templatesError}</Alert>
+          ) : templates.length === 0 ? (
+            <EmptyState title="No templates" description="No expense recovery templates are available." />
+          ) : (
+            <ul className="divide-y divide-slate-200">
+              {templates.map((template) => (
+                <li key={template.key} className="py-3">
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <p className="font-medium">{template.name}</p>
+                      <p className="mt-1 text-sm text-slate-500">
+                        {template.description}
+                      </p>
+                      <p className="mt-1 text-sm text-slate-500">
+                        {template.claim_category_label} ·{" "}
+                        {template.steps.length}{" "}
+                        {template.steps.length === 1 ? "step" : "steps"} ·{" "}
+                        {template.trigger_label}
+                      </p>
+                    </div>
+                    {template.installed ? (
+                      <span className="text-sm text-slate-500">Installed</span>
+                    ) : isManager ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={installingKey !== null}
+                        onClick={() => installTemplate(template.key)}
+                      >
+                        {installingKey === template.key ? "Installing…" : "Install"}
+                      </Button>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardBody>
+      </Card>
 
       <Card>
         <CardHeader title="Workflows" description="Select a workflow to see its steps and runs." />

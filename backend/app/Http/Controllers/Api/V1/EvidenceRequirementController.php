@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\ClaimCategory;
 use App\EvidenceDocumentCategory;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\EvidenceRequirementResource;
@@ -88,6 +89,7 @@ class EvidenceRequirementController extends Controller
         $merged = array_merge(
             [
                 'event_category_id' => $requirement->event_category_id,
+                'claim_category' => $requirement->claim_category?->value,
                 'document_category' => $requirement->document_category->value,
             ],
             $validated
@@ -147,6 +149,15 @@ class EvidenceRequirementController extends Controller
             'document_category' => array_merge($sometimes, [
                 'string', Rule::in(EvidenceDocumentCategory::values()),
             ]),
+            // A claim category narrows the requirement to claims
+            // of that charge category (v2.1.2): null means every
+            // category. min_files is how many files of the
+            // document category a claim needs before the
+            // category counts as collected (default 1).
+            'claim_category' => array_merge($sometimes, [
+                'nullable', 'string', Rule::in(ClaimCategory::values()),
+            ]),
+            'min_files' => ['sometimes', 'integer', 'min:1', 'max:10'],
             'is_required' => ['sometimes', 'boolean'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
         ];
@@ -154,7 +165,10 @@ class EvidenceRequirementController extends Controller
 
     /**
      * Whether a requirement with the same category scope and document
-     * category already exists, ignoring one row on update.
+     * category already exists, ignoring one row on update. The scope
+     * is the event category plus the claim category (v2.1.2): a
+     * global requirement and a category-specific one for the same
+     * document category are different requirements, not duplicates.
      */
     protected function duplicateExists(Organization $organization, array $values, ?string $exceptId = null): bool
     {
@@ -166,6 +180,13 @@ class EvidenceRequirementController extends Controller
                     $query->whereNull('event_category_id');
                 } else {
                     $query->where('event_category_id', $values['event_category_id']);
+                }
+            })
+            ->where(function ($query) use ($values) {
+                if (($values['claim_category'] ?? null) === null) {
+                    $query->whereNull('claim_category');
+                } else {
+                    $query->where('claim_category', $values['claim_category']);
                 }
             })
             ->exists();

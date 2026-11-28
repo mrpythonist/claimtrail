@@ -1,6 +1,7 @@
 import { apiFetch } from "./api";
 import type {
   AgencyCarrierClaim,
+  AgencyCarrierFinancialReport,
   AgencyCarrierGrant,
   AgencyCarrierGrantScope,
   AgencyCarrierStats,
@@ -146,6 +147,34 @@ export async function getConsolidatedReport(input?: {
   const query = params.toString() ? `?${params.toString()}` : "";
   const body = await apiFetch<{ data: ConsolidatedReport }>(
     `/agency/reports/consolidated${query}`,
+  );
+  return body.data;
+}
+
+/**
+ * Agency carrier financials (v2.1.2): the same per-carrier
+ * money totals as the organization report, consolidated
+ * across every approved linked carrier the agency may see,
+ * plus agency totals. Only each carrier's own recorded
+ * claims, shipments, and payments feed its numbers; nothing
+ * here pays a partner out. An optional
+ * carrier_organization_id narrows the report to one linked
+ * carrier (an unlinked id is a 404).
+ */
+export async function getAgencyCarrierFinancials(input?: {
+  date_from?: string;
+  date_to?: string;
+  carrier_organization_id?: string;
+}): Promise<AgencyCarrierFinancialReport> {
+  const params = new URLSearchParams();
+  if (input?.date_from) params.set("date_from", input.date_from);
+  if (input?.date_to) params.set("date_to", input.date_to);
+  if (input?.carrier_organization_id) {
+    params.set("carrier_organization_id", input.carrier_organization_id);
+  }
+  const query = params.toString() ? `?${params.toString()}` : "";
+  const body = await apiFetch<{ data: AgencyCarrierFinancialReport }>(
+    `/agency/reports/carrier-financials${query}`,
   );
   return body.data;
 }

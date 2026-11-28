@@ -220,6 +220,7 @@ class EvidenceTemplateController extends Controller
                 'document_category' => $item['document_category'],
                 'label' => $item['label'],
                 'is_required' => $item['is_required'] ?? true,
+                'min_files' => $item['min_files'] ?? 1,
                 'sort_order' => $item['sort_order'] ?? $index,
             ]);
         }
@@ -255,6 +256,7 @@ class EvidenceTemplateController extends Controller
             'items.*.document_category' => ['required', 'string', Rule::in(EvidenceDocumentCategory::values())],
             'items.*.label' => ['required', 'string', 'max:255'],
             'items.*.is_required' => ['sometimes', 'boolean'],
+            'items.*.min_files' => ['sometimes', 'integer', 'min:1', 'max:10'],
             'items.*.sort_order' => ['sometimes', 'integer', 'min:0'],
         ];
     }

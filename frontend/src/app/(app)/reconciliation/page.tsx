@@ -15,6 +15,8 @@ import { useAuth } from "@/lib/auth";
 import { canManageReconciliation } from "@/lib/permissions";
 import {
   generateReconciliationReport,
+  getReconciliationAging,
+  getReconciliationByCategory,
   getReconciliationSummary,
   listLedgerPayments,
   listReconciliationReports,
@@ -22,6 +24,8 @@ import {
 import type {
   ClaimPayment,
   Organization,
+  ReconciliationAging,
+  ReconciliationByCategoryRow,
   ReconciliationReport,
   ReconciliationSummary,
 } from "@/lib/types";
@@ -40,6 +44,14 @@ function ReconciliationContent({ org }: { org: Organization }) {
   const [summary, setSummary] = useState<ReconciliationSummary | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(true);
   const [summaryError, setSummaryError] = useState<string | null>(null);
+  const [byCategory, setByCategory] = useState<ReconciliationByCategoryRow[]>(
+    [],
+  );
+  const [byCategoryLoading, setByCategoryLoading] = useState(true);
+  const [byCategoryError, setByCategoryError] = useState<string | null>(null);
+  const [aging, setAging] = useState<ReconciliationAging | null>(null);
+  const [agingLoading, setAgingLoading] = useState(true);
+  const [agingError, setAgingError] = useState<string | null>(null);
   const [payments, setPayments] = useState<ClaimPayment[]>([]);
   const [paymentsLoading, setPaymentsLoading] = useState(true);
   const [paymentsError, setPaymentsError] = useState<string | null>(null);
@@ -84,6 +96,38 @@ function ReconciliationContent({ org }: { org: Organization }) {
       })
       .finally(() => {
         if (!cancelled) setPaymentsLoading(false);
+      });
+    getReconciliationByCategory()
+      .then((data) => {
+        if (!cancelled) setByCategory(data);
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setByCategoryError(
+            error instanceof ApiRequestError
+              ? error.message
+              : "Could not load the per-category breakdown.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setByCategoryLoading(false);
+      });
+    getReconciliationAging()
+      .then((data) => {
+        if (!cancelled) setAging(data);
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setAgingError(
+            error instanceof ApiRequestError
+              ? error.message
+              : "Could not load the aging breakdown.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setAgingLoading(false);
       });
     listReconciliationReports()
       .then((data) => {
@@ -173,6 +217,81 @@ function ReconciliationContent({ org }: { org: Organization }) {
               {summary.by_balance_status.paid} paid,{" "}
               {summary.by_balance_status.overpaid} overpaid.
             </p>
+          ) : null}
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader title="Totals by charge category" />
+        <CardBody>
+          {byCategoryLoading ? (
+            <Spinner />
+          ) : byCategoryError ? (
+            <Alert tone="error">{byCategoryError}</Alert>
+          ) : byCategory.length === 0 ? (
+            <EmptyState
+              title="No claims with amounts yet"
+              description="The per-category totals appear here once claims with a charge category and an amount exist."
+            />
+          ) : (
+            <ul className="divide-y divide-slate-200">
+              {byCategory.map((row) => (
+                <li key={row.claim_category} className="py-3">
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <p className="font-medium">
+                        {row.claim_category_label}
+                      </p>
+                      <p className="mt-1 text-sm text-slate-500">
+                        {row.claims_count}{" "}
+                        {row.claims_count === 1 ? "claim" : "claims"} ·
+                        requested {row.requested_amount} · paid{" "}
+                        {row.paid_amount}
+                      </p>
+                    </div>
+                    <p className="text-sm font-semibold">
+                      {row.outstanding_amount} outstanding
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader title="Aging of outstanding amounts" />
+        <CardBody>
+          {agingLoading ? (
+            <Spinner />
+          ) : agingError ? (
+            <Alert tone="error">{agingError}</Alert>
+          ) : aging ? (
+            <>
+              <p className="text-sm text-slate-500">
+                {aging.total_outstanding_amount} outstanding across{" "}
+                {aging.claims_count}{" "}
+                {aging.claims_count === 1 ? "claim" : "claims"}, by claim
+                age from the date the claim was created.
+              </p>
+              <dl className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-4">
+                {aging.buckets.map((bucket) => (
+                  <div key={bucket.key}>
+                    <dt className="text-sm text-slate-500">
+                      {bucket.label}
+                    </dt>
+                    <dd className="text-lg font-semibold">
+                      {bucket.outstanding_amount}
+                    </dd>
+                    <dd className="text-sm text-slate-500">
+                      {bucket.claims_count}{" "}
+                      {bucket.claims_count === 1 ? "claim" : "claims"}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </>
           ) : null}
         </CardBody>
       </Card>

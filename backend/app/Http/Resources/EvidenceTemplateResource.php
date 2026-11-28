@@ -26,6 +26,7 @@ class EvidenceTemplateResource extends JsonResource
                 'document_category_label' => $item->document_category->label(),
                 'label' => $item->label,
                 'is_required' => $item->is_required,
+                'min_files' => $item->min_files,
                 'sort_order' => $item->sort_order,
             ])->values()->all()),
             'created_at' => $this->created_at->toISOString(),

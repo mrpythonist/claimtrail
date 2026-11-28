@@ -278,6 +278,116 @@ class ReconciliationService
     }
 
     /**
+     * Totals per charge category (v2.1.2): the same per-claim
+     * balances as orgSummary, grouped by the claim's charge
+     * category. A category appears only when the organization
+     * has at least one claim in it. Money is summed as
+     * recorded, with no conversion, exactly like the summary.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function byCategory(Organization $organization): array
+    {
+        $claims = Claim::forOrganization($organization)
+            ->where(function ($query): void {
+                $query->whereNotNull('requested_amount')
+                    ->orWhereNotNull('accepted_amount')
+                    ->orWhereNotNull('recovered_amount');
+            })
+            ->get();
+
+        $rows = [];
+
+        foreach ($claims as $claim) {
+            $balance = $this->balanceFor($claim);
+            $category = $claim->claim_category->value;
+            $rows[$category] ??= [
+                'claim_category' => $category,
+                'claim_category_label' => $claim->claim_category->label(),
+                'claims_count' => 0,
+                'requested_amount' => '0.00',
+                'approved_amount' => '0.00',
+                'paid_amount' => '0.00',
+                'outstanding_amount' => '0.00',
+                'currencies' => [],
+            ];
+
+            $rows[$category]['claims_count']++;
+            $rows[$category]['requested_amount'] = bcadd($rows[$category]['requested_amount'], $balance['requested_amount'], 2);
+            $rows[$category]['approved_amount'] = bcadd($rows[$category]['approved_amount'], $balance['approved_amount'] ?? '0.00', 2);
+            $rows[$category]['paid_amount'] = bcadd($rows[$category]['paid_amount'], $balance['paid_amount'], 2);
+            $rows[$category]['outstanding_amount'] = bcadd($rows[$category]['outstanding_amount'], $balance['outstanding_amount'], 2);
+            $rows[$category]['currencies'][$claim->currency] = true;
+        }
+
+        foreach ($rows as &$row) {
+            $row['currencies'] = array_keys($row['currencies']);
+        }
+
+        return array_values($rows);
+    }
+
+    /**
+     * Outstanding amounts by claim age (v2.1.2): how much is
+     * still owed on claims of each age. Age is measured from
+     * the claim's creation date; only claims with an
+     * outstanding balance appear. Buckets: 0-30, 31-60, 61-90,
+     * and over 90 days. Money is summed as recorded, with no
+     * conversion.
+     *
+     * @return array<string, mixed>
+     */
+    public function aging(Organization $organization): array
+    {
+        $claims = Claim::forOrganization($organization)
+            ->where(function ($query): void {
+                $query->whereNotNull('requested_amount')
+                    ->orWhereNotNull('accepted_amount')
+                    ->orWhereNotNull('recovered_amount');
+            })
+            ->get();
+
+        $buckets = [
+            'current' => ['label' => '0-30 days', 'claims_count' => 0, 'outstanding_amount' => '0.00'],
+            '31_60' => ['label' => '31-60 days', 'claims_count' => 0, 'outstanding_amount' => '0.00'],
+            '61_90' => ['label' => '61-90 days', 'claims_count' => 0, 'outstanding_amount' => '0.00'],
+            'over_90' => ['label' => 'Over 90 days', 'claims_count' => 0, 'outstanding_amount' => '0.00'],
+        ];
+        $currencies = [];
+        $totalOutstanding = '0.00';
+        $totalClaims = 0;
+
+        foreach ($claims as $claim) {
+            $balance = $this->balanceFor($claim);
+
+            if (bccomp($balance['outstanding_amount'], '0.00', 2) <= 0) {
+                continue;
+            }
+
+            $ageDays = (int) $claim->created_at->diffInDays(now());
+            $bucket = $ageDays <= 30 ? 'current' : ($ageDays <= 60 ? '31_60' : ($ageDays <= 90 ? '61_90' : 'over_90'));
+
+            $buckets[$bucket]['claims_count']++;
+            $buckets[$bucket]['outstanding_amount'] = bcadd($buckets[$bucket]['outstanding_amount'], $balance['outstanding_amount'], 2);
+            $currencies[$claim->currency] = true;
+            $totalOutstanding = bcadd($totalOutstanding, $balance['outstanding_amount'], 2);
+            $totalClaims++;
+        }
+
+        return [
+            'organization_id' => $organization->getKey(),
+            'claims_count' => $totalClaims,
+            'total_outstanding_amount' => number_format((float) $totalOutstanding, 2, '.', ''),
+            'currencies' => array_keys($currencies),
+            'buckets' => array_map(
+                fn (string $key, array $bucket) => array_merge(['key' => $key], $bucket),
+                array_keys($buckets),
+                array_values($buckets),
+            ),
+        ];
+    }
+
+    /**
      * Generate a reconciliation report for one organization and
      * period, store it, and notify the team.
      *

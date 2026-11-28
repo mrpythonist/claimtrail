@@ -2,6 +2,8 @@ import { apiFetch } from "./api";
 import type {
   ClaimBalance,
   ClaimPayment,
+  ReconciliationAging,
+  ReconciliationByCategoryRow,
   ReconciliationPaymentMethod,
   ReconciliationReport,
   ReconciliationSummary,
@@ -65,6 +67,32 @@ export function balanceStatusLabel(
 export async function getReconciliationSummary(): Promise<ReconciliationSummary> {
   const res = await apiFetch<{ data: ReconciliationSummary }>(
     "/reconciliation/summary",
+  );
+  return res.data;
+}
+
+/**
+ * Per-category reconciliation totals (v2.1.2): the same
+ * per-claim balances as the summary, grouped by charge
+ * category. Any member may read.
+ */
+export async function getReconciliationByCategory(): Promise<
+  ReconciliationByCategoryRow[]
+> {
+  const res = await apiFetch<{ data: ReconciliationByCategoryRow[] }>(
+    "/reconciliation/by-category",
+  );
+  return res.data;
+}
+
+/**
+ * Outstanding amounts by claim age (v2.1.2): 0-30, 31-60,
+ * 61-90, and over-90-day buckets, measured from the claim's
+ * creation date. Any member may read.
+ */
+export async function getReconciliationAging(): Promise<ReconciliationAging> {
+  const res = await apiFetch<{ data: ReconciliationAging }>(
+    "/reconciliation/aging",
   );
   return res.data;
 }

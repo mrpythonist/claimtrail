@@ -24,6 +24,7 @@ import {
   deleteCommissionRule,
   deleteGrant,
   getAgencyDashboard,
+  getAgencyCarrierFinancials,
   getCarrierClaim,
   getCommissions,
   getConsolidatedReport,
@@ -43,6 +44,7 @@ import {
 import { canManageAgency } from "@/lib/permissions";
 import type {
   AgencyCarrierClaim,
+  AgencyCarrierFinancialReport,
   AgencyCarrierGrant,
   AgencyCarrierGrantScope,
   AgencyCarrierStats,
@@ -166,6 +168,13 @@ function AgencyContent({ org }: { org: Organization }) {
   const [reportLoading, setReportLoading] = useState(true);
   const [reportError, setReportError] = useState<string | null>(null);
   const [report, setReport] = useState<ConsolidatedReport | null>(null);
+  const [carrierFinancialsLoading, setCarrierFinancialsLoading] =
+    useState(true);
+  const [carrierFinancialsError, setCarrierFinancialsError] = useState<
+    string | null
+  >(null);
+  const [carrierFinancials, setCarrierFinancials] =
+    useState<AgencyCarrierFinancialReport | null>(null);
   const [reportDateFrom, setReportDateFrom] = useState("");
   const [reportDateTo, setReportDateTo] = useState("");
   const [reportCarrierId, setReportCarrierId] = useState("");
@@ -289,6 +298,29 @@ function AgencyContent({ org }: { org: Organization }) {
     }
   }
 
+  async function loadCarrierFinancials() {
+    setCarrierFinancialsLoading(true);
+    setCarrierFinancialsError(null);
+    try {
+      setCarrierFinancials(
+        await getAgencyCarrierFinancials({
+          date_from: reportDateFrom || undefined,
+          date_to: reportDateTo || undefined,
+          carrier_organization_id: reportCarrierId || undefined,
+        }),
+      );
+    } catch (err) {
+      if (isPlanError(err)) setPlanBlocked(true);
+      else if (isForbidden(err)) setForbidden(true);
+      else
+        setCarrierFinancialsError(
+          errorMessage(err, "Could not load carrier financials."),
+        );
+    } finally {
+      setCarrierFinancialsLoading(false);
+    }
+  }
+
   async function loadCodes() {
     setCodesLoading(true);
     setCodesError(null);
@@ -337,6 +369,7 @@ function AgencyContent({ org }: { org: Organization }) {
     loadLinks();
     loadCarriers();
     loadReport();
+    loadCarrierFinancials();
     loadCodes();
     loadCommissions();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -849,6 +882,7 @@ function AgencyContent({ org }: { org: Organization }) {
                 onSubmit={(event) => {
                   event.preventDefault();
                   loadReport();
+                  loadCarrierFinancials();
                 }}
               >
                 <Input id="agency-from-date"
@@ -914,6 +948,96 @@ function AgencyContent({ org }: { org: Organization }) {
                     </Table>
                   )}
                   <p className="mt-2 text-sm text-slate-500">{report.note}</p>
+                </>
+              ) : null}
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title="Carrier financials" />
+            <CardBody>
+              <p className="mb-3 text-sm text-slate-500">
+                Money by carrier across the linked carriers, computed only
+                from each carrier&apos;s own recorded claims, shipments, and
+                payments. The due amount is the approved amount when one
+                exists, otherwise the requested amount; the outstanding
+                amount is the due amount minus what was recovered, floored
+                at zero.
+              </p>
+              {carrierFinancialsLoading ? (
+                <Spinner label="Loading carrier financials…" />
+              ) : carrierFinancialsError ? (
+                <Alert tone="error">{carrierFinancialsError}</Alert>
+              ) : carrierFinancials ? (
+                <>
+                  <dl className="mb-4 grid grid-cols-2 gap-4 md:grid-cols-4">
+                    <div>
+                      <dt className="text-sm text-slate-500">Requested</dt>
+                      <dd className="text-lg font-semibold">
+                        {carrierFinancials.totals.requested_amount}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm text-slate-500">Approved</dt>
+                      <dd className="text-lg font-semibold">
+                        {carrierFinancials.totals.approved_amount}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm text-slate-500">Paid</dt>
+                      <dd className="text-lg font-semibold">
+                        {carrierFinancials.totals.paid_amount}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm text-slate-500">Outstanding</dt>
+                      <dd className="text-lg font-semibold">
+                        {carrierFinancials.totals.outstanding_amount}
+                      </dd>
+                    </div>
+                  </dl>
+                  {carrierFinancials.carriers.length === 0 ? (
+                    <EmptyState
+                      title="No carriers in this report"
+                      description="Approve a partner link first, or widen the date window."
+                    />
+                  ) : (
+                    carrierFinancials.carriers.map((carrierReport) => (
+                      <div key={carrierReport.carrier_organization_id} className="mb-4">
+                        <p className="font-medium">
+                          {carrierReport.carrier_organization_name}
+                        </p>
+                        <p className="mb-2 text-sm text-slate-500">
+                          {carrierReport.totals.claims}{" "}
+                          {carrierReport.totals.claims === 1 ? "claim" : "claims"} · requested{" "}
+                          {carrierReport.totals.requested_amount} · paid{" "}
+                          {carrierReport.totals.paid_amount} ·{" "}
+                          {carrierReport.totals.outstanding_amount} outstanding
+                        </p>
+                        <Table
+                          headers={[
+                            "Carrier",
+                            "Claims",
+                            "Requested",
+                            "Approved",
+                            "Paid",
+                            "Outstanding",
+                          ]}
+                        >
+                          {carrierReport.carriers.map((row) => (
+                            <tr key={row.carrier_id ?? "none"}>
+                              <TableCell>{row.carrier}</TableCell>
+                              <TableCell>{String(row.claims)}</TableCell>
+                              <TableCell>{row.requested_amount}</TableCell>
+                              <TableCell>{row.approved_amount}</TableCell>
+                              <TableCell>{row.paid_amount}</TableCell>
+                              <TableCell>{row.outstanding_amount}</TableCell>
+                            </tr>
+                          ))}
+                        </Table>
+                      </div>
+                    ))
+                  )}
                 </>
               ) : null}
             </CardBody>

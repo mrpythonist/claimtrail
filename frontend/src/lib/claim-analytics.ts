@@ -8,6 +8,7 @@ import type {
   AnalyticsMonthlyPoint,
   AnalyticsOverview,
   AnalyticsYearlyPoint,
+  CarrierFinancialReport,
 } from "./types";
 
 /**
@@ -89,6 +90,24 @@ export async function listCarrierPerformance(query?: {
 }): Promise<AnalyticsCarrierRow[]> {
   const res = await apiFetch<{ data: AnalyticsCarrierRow[] }>(
     `/analytics/carriers${analyticsRangeQuery(query)}`,
+  );
+  return res.data;
+}
+
+/**
+ * Carrier financials (v2.1.2): the organization's claims
+ * grouped by the carrier on each claim's shipment, with
+ * requested, approved, paid, and outstanding totals per
+ * carrier, a per-category breakdown, and balance-status
+ * counts. Needs view-analytics and the reports
+ * entitlement; the Free plan is refused with a 402.
+ */
+export async function getCarrierFinancials(query?: {
+  from?: string;
+  to?: string;
+}): Promise<CarrierFinancialReport> {
+  const res = await apiFetch<{ data: CarrierFinancialReport }>(
+    `/analytics/carrier-financials${analyticsRangeQuery(query)}`,
   );
   return res.data;
 }

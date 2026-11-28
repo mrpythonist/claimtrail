@@ -13,12 +13,14 @@ use App\Permission;
 use App\Services\EntitlementService;
 use App\Services\WorkflowConditionEvaluator;
 use App\Services\WorkflowEngine;
+use App\Services\WorkflowTemplateService;
 use App\WorkflowRunStatus;
 use App\WorkflowStepType;
 use App\WorkflowTrigger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -44,6 +46,7 @@ class WorkflowController extends Controller
     public function __construct(
         protected WorkflowEngine $engine,
         protected EntitlementService $entitlements,
+        protected WorkflowTemplateService $templates,
     ) {}
 
     /**
@@ -94,6 +97,60 @@ class WorkflowController extends Controller
             ),
             'meta' => $this->paginationMeta($workflows),
         ]);
+    }
+
+    /**
+     * The built-in expense recovery workflow templates
+     * (v2.1.2): one ready-made workflow per charge category,
+     * each with its installed state for this organization.
+     * Any member may list.
+     */
+    public function templates(Request $request): JsonResponse
+    {
+        $organization = $this->organization($request);
+
+        $templates = array_map(
+            fn (array $template) => array_merge($template, [
+                'installed' => $this->templates->isInstalled($organization, $template['key']),
+            ]),
+            $this->templates->templates(),
+        );
+
+        return response()->json(['data' => $templates]);
+    }
+
+    /**
+     * Install a built-in expense recovery template as a
+     * workflow (v2.1.2). The installed workflow is ordinary:
+     * the organization can edit, deactivate, or delete it
+     * like any other. Needs manage-workflows and a plan that
+     * includes workflows, same as creating one by hand. A
+     * template installs at most once while its workflow stays
+     * active.
+     */
+    public function installTemplate(Request $request, string $key): JsonResponse
+    {
+        $organization = $this->organization($request);
+
+        Gate::authorize(Permission::ManageWorkflows->value, $organization);
+        $this->entitlements->authorizeWorkflows($organization);
+
+        $definition = $this->templates->definition($key);
+
+        if ($definition === null) {
+            abort(404, 'Unknown workflow template: '.$key.'.');
+        }
+
+        $validated = Validator::make($definition, $this->workflowRules($organization))->validate();
+
+        WorkflowConditionEvaluator::validateConditions($validated['conditions'] ?? null);
+        $this->validateSteps($validated['steps']);
+
+        $workflow = $this->templates->install($organization, $key, $request->user(), $validated);
+
+        return response()->json([
+            'data' => $this->engine->presentWorkflow($workflow),
+        ], 201);
     }
 
     /**
@@ -344,7 +401,25 @@ class WorkflowController extends Controller
      */
     protected function validateWorkflow(Request $request, Organization $organization, ?Workflow $workflow = null): array
     {
-        $validated = $request->validate([
+        $validated = $request->validate($this->workflowRules($organization, $workflow));
+
+        WorkflowConditionEvaluator::validateConditions($validated['conditions'] ?? null);
+        $this->validateSteps($validated['steps']);
+
+        return $validated;
+    }
+
+    /**
+     * The validation rules for a workflow definition, shared by
+     * hand-built workflows and template installs (v2.1.2): a
+     * template definition is validated against the same rules
+     * before it is installed.
+     *
+     * @return array<string, mixed>
+     */
+    protected function workflowRules(Organization $organization, ?Workflow $workflow = null): array
+    {
+        return [
             'name' => [
                 'required', 'string', 'max:150',
                 Rule::unique('workflows', 'name')
@@ -372,12 +447,7 @@ class WorkflowController extends Controller
             'steps.*.reason' => ['nullable', 'string', 'max:2000'],
             'steps.*.submitted_at' => ['nullable', 'date'],
             'deadline_days_before' => ['nullable', 'integer', 'min:1', 'max:90'],
-        ]);
-
-        WorkflowConditionEvaluator::validateConditions($validated['conditions'] ?? null);
-        $this->validateSteps($validated['steps']);
-
-        return $validated;
+        ];
     }
 
     /**

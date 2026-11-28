@@ -17,6 +17,22 @@ const READINESS: Readiness = {
   collected: [{ value: "bill_of_lading", label: "Bill of Lading" }],
   missing: [{ value: "rate_confirmation", label: "Rate Confirmation" }],
   optional_collected: [],
+  requirements_detail: [
+    {
+      value: "bill_of_lading",
+      label: "Bill of Lading",
+      is_required: true,
+      min_files: 2,
+      attached_count: 1,
+    },
+    {
+      value: "rate_confirmation",
+      label: "Rate Confirmation",
+      is_required: true,
+      min_files: 1,
+      attached_count: 0,
+    },
+  ],
   readiness_percentage: 50,
   readiness_status: "partial",
   readiness_status_label: "Partial",
@@ -73,6 +89,12 @@ describe("ReadinessPanel", () => {
       name: "Readiness percentage",
     });
     expect(progress).toHaveAttribute("aria-valuenow", "50");
+  });
+
+  it("shows the minimum file count when a category needs more than one file", () => {
+    renderPanel({ canOverride: false });
+    expect(screen.getByText("Minimum file counts")).toBeInTheDocument();
+    expect(screen.getByText("1 of 2 files attached")).toBeInTheDocument();
   });
 
   it("lists required, collected, and missing documents", () => {

@@ -6,18 +6,20 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { Select, Textarea } from "@/components/ui/Input";
+import { Select, Textarea, Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Spinner } from "@/components/ui/Spinner";
 import { Table, TableCell } from "@/components/ui/Table";
 import { apiFetch, ApiRequestError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { CLAIM_CATEGORIES } from "@/lib/claims";
 import { canManageEvidenceRequirements } from "@/lib/permissions";
 import { blankToNull, DOCUMENT_CATEGORIES } from "@/lib/shipments";
 import type { FieldErrors } from "@/lib/validation";
 import { validateEvidenceRequirementForm } from "@/lib/validation";
 import type {
+  ClaimCategory,
   DocumentCategory,
   EventCategory,
   EvidenceRequirement,
@@ -33,6 +35,8 @@ function RequirementsContent({ org }: { org: Organization }) {
 
   const [showAddForm, setShowAddForm] = useState(false);
   const [eventCategoryId, setEventCategoryId] = useState("");
+  const [claimCategory, setClaimCategory] = useState("");
+  const [minFiles, setMinFiles] = useState("1");
   const [documentCategory, setDocumentCategory] =
     useState<DocumentCategory>("bill_of_lading");
   const [isRequired, setIsRequired] = useState(true);
@@ -107,6 +111,10 @@ function RequirementsContent({ org }: { org: Organization }) {
           method: "POST",
           body: {
             event_category_id: eventCategoryId ? eventCategoryId : null,
+            claim_category: claimCategory
+              ? (claimCategory as ClaimCategory)
+              : null,
+            min_files: Math.max(1, Math.min(10, Number(minFiles) || 1)),
             document_category: documentCategory,
             is_required: isRequired,
             notes: blankToNull(notes),
@@ -117,6 +125,8 @@ function RequirementsContent({ org }: { org: Organization }) {
       setRequirements((current) => [response.data, ...current]);
       setNotice("Requirement added.");
       setEventCategoryId("");
+      setClaimCategory("");
+      setMinFiles("1");
       setDocumentCategory("bill_of_lading");
       setIsRequired(true);
       setNotes("");
@@ -210,7 +220,7 @@ function RequirementsContent({ org }: { org: Organization }) {
       <Card>
         <CardHeader
           title="Evidence requirements"
-          description="Which documents a claim needs before it is ready to submit. Requirements scoped to an event type apply only to claims from that type of event; the rest apply to every claim."
+          description="Which documents a claim needs before it is ready to submit. Requirements scoped to an event type or a charge category apply only to claims of that type or category; the rest apply to every claim. A minimum file count means the category is only counted as collected once that many files are attached."
           action={
             canManage ? (
               <Button size="sm" onClick={() => setShowAddForm((show) => !show)}>
@@ -253,6 +263,32 @@ function RequirementsContent({ org }: { org: Organization }) {
                     </option>
                   ))}
                 </Select>
+                <Select
+                  id="claim_category"
+                  label="Charge category"
+                  value={claimCategory}
+                  onChange={(event) => setClaimCategory(event.target.value)}
+                  error={formErrors.claim_category}
+                  help="All charge categories means this document applies to every claim."
+                >
+                  <option value="">All charge categories</option>
+                  {CLAIM_CATEGORIES.map((category) => (
+                    <option key={category.value} value={category.value}>
+                      {category.label}
+                    </option>
+                  ))}
+                </Select>
+                <Input
+                  id="min_files"
+                  label="Minimum files"
+                  type="number"
+                  min={1}
+                  max={10}
+                  value={minFiles}
+                  onChange={(event) => setMinFiles(event.target.value)}
+                  error={formErrors.min_files}
+                  help="How many attached files count this document as collected (1 to 10)."
+                />
               </div>
               <label className="flex items-center gap-2 text-sm text-slate-700">
                 <input
@@ -284,7 +320,9 @@ function RequirementsContent({ org }: { org: Organization }) {
             description="Add requirements to define what a claim needs before it is ready to submit. Until then, readiness uses the default document list."
           />
         ) : (
-          <Table headers={["Document", "Event type", "Required", "Notes", ""]}>
+          <Table
+            headers={["Document", "Event type", "Charge category", "Min files", "Required", "Notes", ""]}
+          >
             {requirements.map((requirement) => (
               <tr key={requirement.id}>
                 <TableCell>
@@ -295,6 +333,10 @@ function RequirementsContent({ org }: { org: Organization }) {
                 <TableCell>
                   {requirement.event_category?.label ?? "All event types"}
                 </TableCell>
+                <TableCell>
+                  {requirement.claim_category_label ?? "All categories"}
+                </TableCell>
+                <TableCell>{requirement.min_files}</TableCell>
                 <TableCell>
                   {editingId === requirement.id ? (
                     <label className="flex items-center gap-2 text-sm text-slate-700">

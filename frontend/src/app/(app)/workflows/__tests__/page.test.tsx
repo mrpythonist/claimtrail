@@ -4,10 +4,17 @@ import { useAuth } from "@/lib/auth";
 import {
   approveWorkflowRun,
   createWorkflow,
+  installWorkflowTemplate,
   listWorkflowRuns,
+  listWorkflowTemplates,
   listWorkflows,
 } from "@/lib/workflows";
-import type { Organization, Workflow, WorkflowRun } from "@/lib/types";
+import type {
+  Organization,
+  Workflow,
+  WorkflowRun,
+  WorkflowTemplate,
+} from "@/lib/types";
 import WorkflowsPage from "../page";
 
 vi.mock("@/lib/workflows", () => ({
@@ -29,6 +36,8 @@ vi.mock("@/lib/workflows", () => ({
   retryWorkflowRun: vi.fn(),
   approveWorkflowRun: vi.fn(),
   rejectWorkflowRun: vi.fn(),
+  listWorkflowTemplates: vi.fn(),
+  installWorkflowTemplate: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({ useAuth: vi.fn() }));
@@ -38,6 +47,28 @@ const mockedListWorkflows = vi.mocked(listWorkflows);
 const mockedCreateWorkflow = vi.mocked(createWorkflow);
 const mockedListRuns = vi.mocked(listWorkflowRuns);
 const mockedApprove = vi.mocked(approveWorkflowRun);
+const mockedListTemplates = vi.mocked(listWorkflowTemplates);
+const mockedInstallTemplate = vi.mocked(installWorkflowTemplate);
+
+const TEMPLATE: WorkflowTemplate = {
+  key: "toll_recovery",
+  name: "Toll Recovery",
+  description: "Recover toll charges from the broker.",
+  claim_category: "tolls",
+  claim_category_label: "Tolls",
+  trigger: "claim.created",
+  trigger_label: "Claim created",
+  conditions: [
+    { field: "claim.claim_category", operator: "equals", value: "tolls" },
+  ],
+  steps: [
+    { type: "evidence_check" },
+    { type: "approval", role: "operations_manager" },
+    { type: "prepare_package" },
+    { type: "notify" },
+  ],
+  installed: false,
+};
 
 const ORG: Organization = {
   id: "org-1",
@@ -54,6 +85,7 @@ const ORG: Organization = {
 const WORKFLOW: Workflow = {
   id: "wf-1",
   name: "High value review",
+  template_key: null,
   description: null,
   trigger: "claim.created",
   trigger_label: "Claim created",
@@ -145,6 +177,13 @@ beforeEach(() => {
   } as unknown as ReturnType<typeof useAuth>);
   mockedListWorkflows.mockResolvedValue([WORKFLOW]);
   mockedListRuns.mockResolvedValue([RUN]);
+  mockedListTemplates.mockResolvedValue([TEMPLATE]);
+  mockedInstallTemplate.mockResolvedValue({
+    ...WORKFLOW,
+    id: "wf-2",
+    name: "Toll Recovery",
+    template_key: "toll_recovery",
+  });
 });
 
 describe("Workflows page", () => {
@@ -225,5 +264,21 @@ describe("Workflows page", () => {
     });
 
     expect(screen.queryByText("Create a workflow")).toBeNull();
+  });
+
+  it("lists expense recovery templates and installs one", async () => {
+    render(<WorkflowsPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Toll Recovery")).toBeTruthy();
+    });
+    expect(screen.getByText("Expense recovery templates")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("Install"));
+
+    await waitFor(() => {
+      expect(mockedInstallTemplate).toHaveBeenCalledWith("toll_recovery");
+      expect(screen.getByText("Installed")).toBeInTheDocument();
+    });
   });
 });

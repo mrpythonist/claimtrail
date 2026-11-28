@@ -7,6 +7,7 @@ import {
   createPartnerLink,
   createReferralCode,
   getAgencyDashboard,
+  getAgencyCarrierFinancials,
   getCommissions,
   getConsolidatedReport,
   listAgencyCarriers,
@@ -15,6 +16,7 @@ import {
   listReferralCodes,
 } from "@/lib/agency";
 import type {
+  AgencyCarrierFinancialReport,
   AgencyCommissions,
   AgencyDashboard,
   CommissionRule,
@@ -46,6 +48,7 @@ vi.mock("@/lib/agency", () => ({
   deleteCommissionRule: vi.fn(),
   deleteGrant: vi.fn(),
   getAgencyDashboard: vi.fn(),
+  getAgencyCarrierFinancials: vi.fn(),
   getCarrierClaim: vi.fn(),
   getCommissions: vi.fn(),
   getConsolidatedReport: vi.fn(),
@@ -70,6 +73,7 @@ const mockedDashboard = vi.mocked(getAgencyDashboard);
 const mockedLinks = vi.mocked(listPartnerLinks);
 const mockedCarriers = vi.mocked(listAgencyCarriers);
 const mockedReport = vi.mocked(getConsolidatedReport);
+const mockedCarrierFinancials = vi.mocked(getAgencyCarrierFinancials);
 const mockedCodes = vi.mocked(listReferralCodes);
 const mockedCommissions = vi.mocked(getCommissions);
 const mockedRules = vi.mocked(listCommissionRules);
@@ -231,10 +235,64 @@ function mockLoad() {
   mockedLinks.mockResolvedValue({ data: [LINK], meta: META });
   mockedCarriers.mockResolvedValue(DASHBOARD.carriers);
   mockedReport.mockResolvedValue(REPORT);
+  mockedCarrierFinancials.mockResolvedValue(CARRIER_FINANCIALS);
   mockedCodes.mockResolvedValue({ data: [CODE], meta: META });
   mockedCommissions.mockResolvedValue(COMMISSIONS);
   mockedRules.mockResolvedValue([RULE]);
 }
+
+const CARRIER_FINANCIALS: AgencyCarrierFinancialReport = {
+  agency_organization_id: "org-1",
+  from: "2026-11-01",
+  to: "2026-11-30",
+  carriers: [
+    {
+      carrier_organization_id: "carrier-1",
+      carrier_organization_name: "Carrier One",
+      from: "2026-11-01",
+      to: "2026-11-30",
+      carriers: [
+        {
+          carrier_id: "carrier-row-1",
+          carrier: "Carrier One",
+          claims: 2,
+          requested_amount: "800.00",
+          approved_amount: "400.00",
+          paid_amount: "250.00",
+          outstanding_amount: "150.00",
+          currencies: ["USD"],
+          by_balance_status: { unpaid: 0, partial: 1, paid: 1, overpaid: 0 },
+          by_category: [
+            {
+              claim_category: "detention",
+              claim_category_label: "Detention",
+              claims_count: 2,
+              requested_amount: "800.00",
+              paid_amount: "250.00",
+              outstanding_amount: "150.00",
+            },
+          ],
+        },
+      ],
+      totals: {
+        claims: 2,
+        requested_amount: "800.00",
+        approved_amount: "400.00",
+        paid_amount: "250.00",
+        outstanding_amount: "150.00",
+        currencies: ["USD"],
+      },
+    },
+  ],
+  totals: {
+    claims: 2,
+    requested_amount: "800.00",
+    approved_amount: "400.00",
+    paid_amount: "250.00",
+    outstanding_amount: "150.00",
+    currencies: ["USD"],
+  },
+};
 
 beforeEach(() => {
   for (const fn of [
@@ -246,6 +304,7 @@ beforeEach(() => {
     mockedLinks,
     mockedCarriers,
     mockedReport,
+    mockedCarrierFinancials,
     mockedCodes,
     mockedCommissions,
     mockedRules,
@@ -301,6 +360,17 @@ describe("AgencyPage", () => {
       expect(screen.getByText("Run report")).toBeInTheDocument();
     });
     expect(screen.getByText(/No external benchmarks/)).toBeInTheDocument();
+  });
+
+  it("shows agency carrier financials in the reports tab", async () => {
+    render(<AgencyPage />);
+    fireEvent.click(screen.getByRole("tab", { name: "Reports" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Carrier financials")).toBeInTheDocument();
+    });
+    expect(screen.getAllByText("Carrier One").length).toBeGreaterThan(0);
+    expect(mockedCarrierFinancials).toHaveBeenCalled();
   });
 
   it("shows referral codes and the create form", async () => {

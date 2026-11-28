@@ -6,6 +6,7 @@ import {
   formatAnalyticsAverage,
   formatAnalyticsRate,
   getAnalyticsOverview,
+  getCarrierFinancials,
   getMonthlySeries,
   getYearlySeries,
   listBrokerPerformance,
@@ -224,6 +225,56 @@ describe("analytics client", () => {
     expect(mockedBlob).toHaveBeenCalledWith(
       blob,
       expect.stringMatching(/^claimtrail-analytics-brokers-\d{4}-\d{2}-\d{2}\.csv$/),
+    );
+  });
+});
+
+describe("carrier financials", () => {
+  it("fetches per-carrier money totals with the range query", async () => {
+    const report = {
+      organization_id: "org-1",
+      from: "2026-01-01",
+      to: "2026-01-31",
+      carriers: [
+        {
+          carrier_id: "carrier-1",
+          carrier: "Alpha Carriers",
+          claims: 2,
+          requested_amount: "500.00",
+          approved_amount: "500.00",
+          paid_amount: "200.00",
+          outstanding_amount: "300.00",
+          currencies: ["USD"],
+          by_balance_status: { unpaid: 1, partial: 1, paid: 0, overpaid: 0 },
+          by_category: [
+            {
+              claim_category: "detention",
+              claim_category_label: "Detention",
+              claims_count: 1,
+              requested_amount: "300.00",
+              paid_amount: "200.00",
+              outstanding_amount: "100.00",
+            },
+          ],
+        },
+      ],
+      totals: {
+        claims: 2,
+        requested_amount: "500.00",
+        approved_amount: "500.00",
+        paid_amount: "200.00",
+        outstanding_amount: "300.00",
+        currencies: ["USD"],
+      },
+    };
+    mockedApiFetch.mockResolvedValue({ data: report });
+    const result = await getCarrierFinancials({
+      from: "2026-01-01",
+      to: "2026-01-31",
+    });
+    expect(result).toEqual(report);
+    expect(mockedApiFetch).toHaveBeenCalledWith(
+      "/analytics/carrier-financials?from=2026-01-01&to=2026-01-31",
     );
   });
 });

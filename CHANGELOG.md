@@ -3,6 +3,115 @@
 All notable changes to ClaimTrail are documented here. The format follows
 Keep a Changelog, and the project follows semantic versioning.
 
+## [2.1.2] - 2026-11-28
+
+Phase 7, Partner Ecosystem (the third version of Phase 7):
+expanded revenue recovery. Seven more charge categories
+(fuel surcharge, tolls, storage, redelivery, cancellation,
+trailer cleaning, after-hours), per-category reconciliation
+totals and outstanding aging by claim age, built-in expense
+recovery workflow templates that install as ordinary
+workflows, carrier financial reports per carrier and
+consolidated across an agency's linked carriers, and
+evidence requirements scoped by charge category with a
+minimum file count per document. Carrier financials need
+`view-analytics` and the reports entitlement (Free plan
+refused with 402); installing a template needs
+`manage-workflows` and the Starter plan or better (Free
+plan refused with 402); agency carrier financials need
+`manage-agency` and the Agency plan. Honest limits,
+stated everywhere: nothing here submits a claim package
+to a broker — a prepared package is a local draft PDF
+only, and "submitted" stays hand-recorded; billing still
+runs on the mock provider; there is no real mailer, no
+live DNS/TLS provisioning, and no malware scanning on
+uploads. App version bumped to 2.1.2; OpenAPI at 274
+paths (268 + 6 new paths, 361 operations) for the internal
+surface; the public spec is unchanged at 8 paths, 9
+operations. Verified: 843 backend tests / 4,980
+assertions, 0 failures; 529 frontend tests in 70 files, 0
+failures; build passes (83/83 pages); live smoke 90/90
+steps plus 1 CLI check on a fresh SQLite DB.
+
+### Added
+
+- Additional charge categories (`App\\Enums\\ClaimCategory`,
+  `EventCategorySeeder`): seven new cases — fuel surcharge,
+  tolls, storage, redelivery, cancellation, trailer
+  cleaning, after-hours — fourteen categories in total.
+  Claims, analytics event types, and report counts by
+  event type all list the new categories; an unknown
+  category is refused with 422 on claim creation.
+- Expanded billing reconciliation
+  (`App\\Services\\ReconciliationService::byCategory()`
+  and `::aging()`): `GET /reconciliation/by-category`
+  groups per-claim balances by charge category, and
+  `GET /reconciliation/aging` groups outstanding amounts
+  by claim age (0–30, 31–60, 61–90, over 90 days from the
+  claim's creation date; settled claims not counted). Both
+  reads are open to any member. The reconciliation page
+  shows both breakdowns.
+- Expense recovery workflow templates
+  (`backend/config/expense-workflows.php`,
+  `App\\Services\\WorkflowTemplateService`):
+  `GET /workflows/templates` lists four built-in templates
+  (lumper, toll, fuel surcharge, storage recovery), each
+  firing on `claim.created` for its category only with
+  evidence check, operations-manager approval, draft
+  package preparation, and notify steps; `POST
+  /workflows/templates/{key}/install` installs one as an
+  ordinary workflow (recording its `template_key`),
+  refused with 422 when already installed and active, 404
+  for an unknown key, and 402 on the Free plan. The
+  workflows page lists the templates with an Install
+  action.
+- Carrier financial reports
+  (`App\\Services\\CarrierFinancialService`):
+  `GET /analytics/carrier-financials` groups an
+  organization's claims by the carrier on each claim's
+  shipment, with requested, approved, paid, and
+  outstanding totals, a per-category breakdown, and
+  balance-status counts per carrier, plus organization
+  totals; `GET /agency/reports/carrier-financials`
+  consolidates the same across every approved linked
+  carrier the agency may see, plus agency totals, with an
+  optional carrier filter that 404s for an unlinked
+  carrier. The agency report loads carrier shipments and
+  carrier names with the tenant scope removed, because the
+  request runs with the agency organization resolved while
+  the shipments and carriers belong to the carrier
+  organizations. A new `/analytics/carrier-financials`
+  page and an agency dashboard Reports-tab section present
+  both reports.
+- Expanded evidence requirements: requirements accept
+  `claim_category` (null means every charge category) and
+  `min_files` (1–10, default 1), with the duplicate check
+  scoped on event category plus claim category; evidence
+  template items also carry `min_files`. Readiness counts
+  files against the minimum (the largest minimum wins
+  when several rows name the same category) and returns
+  `requirements_detail` rows with the minimum and the
+  attached count per category; the claim readiness panel
+  shows minimum file counts. Migration
+  `2026_11_28_101500_expand_revenue_recovery.php` adds
+  `evidence_requirements.claim_category` and `min_files`,
+  `evidence_template_items.min_files`, and
+  `workflows.template_key`.
+- Audit coverage: the audit observer covers `Workflow`
+  (name, template_key, trigger, is_active) and
+  `EvidenceRequirement` (event category, claim category,
+  document category, is_required, min_files, notes), so
+  template installation (a workflow creation) and
+  requirement writes are audited.
+
+### Fixed
+
+- OpenAPI drift found by the v2.1.2 route diff: the spec
+  documented the comms driver-link routes with the
+  `{driverLink}` path parameter while the live routes use
+  `{link}`. The spec now matches the live routes on all
+  four operations.
+
 ## [2.1.1] - 2026-11-28
 
 Phase 7, Partner Ecosystem (the second version of Phase 7):

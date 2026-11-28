@@ -66,6 +66,13 @@ export const CLAIM_CATEGORIES: { value: ClaimCategory; label: string }[] = [
   { value: "lumper", label: "Lumper" },
   { value: "additional_stop", label: "Additional Stop" },
   { value: "additional_miles", label: "Additional Miles" },
+  { value: "fuel_surcharge", label: "Fuel Surcharge" },
+  { value: "tolls", label: "Tolls" },
+  { value: "storage", label: "Storage" },
+  { value: "redelivery", label: "Redelivery" },
+  { value: "cancellation", label: "Cancellation Fee" },
+  { value: "trailer_cleaning", label: "Trailer Cleaning" },
+  { value: "after_hours", label: "After-Hours Delivery" },
   { value: "other", label: "Other" },
 ];
 

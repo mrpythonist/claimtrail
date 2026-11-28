@@ -395,6 +395,7 @@ export interface EvidenceTemplateItem {
   document_category: DocumentCategory;
   label: string;
   is_required: boolean;
+  min_files: number;
   sort_order: number;
 }
 
@@ -575,6 +576,13 @@ export type ClaimCategory =
   | "lumper"
   | "additional_stop"
   | "additional_miles"
+  | "fuel_surcharge"
+  | "tolls"
+  | "storage"
+  | "redelivery"
+  | "cancellation"
+  | "trailer_cleaning"
+  | "after_hours"
   | "other";
 
 export interface Claim {
@@ -643,6 +651,13 @@ export interface Readiness {
   collected: { value: string; label: string }[];
   missing: { value: string; label: string }[];
   optional_collected: { value: string; label: string }[];
+  requirements_detail: {
+    value: string;
+    label: string;
+    is_required: boolean;
+    min_files: number;
+    attached_count: number;
+  }[];
   readiness_percentage: number;
   readiness_status: ReadinessStatus;
   readiness_status_label: string;
@@ -667,6 +682,9 @@ export interface EvidenceRequirement {
   organization_id: string;
   event_category_id: string | null;
   event_category: { id: string; slug: string; label: string } | null;
+  claim_category: ClaimCategory | null;
+  claim_category_label: string | null;
+  min_files: number;
   document_category: DocumentCategory;
   document_category_label: string;
   is_required: boolean;
@@ -1500,6 +1518,35 @@ export interface ReconciliationSummary {
   currencies: string[];
 }
 
+/** One row of the per-category reconciliation breakdown (v2.1.2). */
+export interface ReconciliationByCategoryRow {
+  claim_category: string;
+  claim_category_label: string;
+  claims_count: number;
+  requested_amount: string;
+  approved_amount: string;
+  paid_amount: string;
+  outstanding_amount: string;
+  currencies: string[];
+}
+
+/** One outstanding-aging bucket (v2.1.2). */
+export interface ReconciliationAgingBucket {
+  key: string;
+  label: string;
+  claims_count: number;
+  outstanding_amount: string;
+}
+
+/** Outstanding amounts by claim age (v2.1.2). */
+export interface ReconciliationAging {
+  organization_id: string;
+  claims_count: number;
+  total_outstanding_amount: string;
+  currencies: string[];
+  buckets: ReconciliationAgingBucket[];
+}
+
 /** One discrepancy in a reconciliation report (v1.5.0). */
 export interface ReconciliationDiscrepancy {
   kind: string;
@@ -1631,6 +1678,68 @@ export interface AnalyticsBrokerRow extends AnalyticsPerformanceRow {
 export interface AnalyticsCarrierRow extends AnalyticsPerformanceRow {
   carrier_id: string | null;
   carrier: string;
+}
+
+/** One per-category row inside a carrier financial row (v2.1.2). */
+export interface CarrierFinancialCategoryRow {
+  claim_category: string;
+  claim_category_label: string;
+  claims_count: number;
+  requested_amount: string;
+  paid_amount: string;
+  outstanding_amount: string;
+}
+
+/** One carrier row from GET /analytics/carrier-financials (v2.1.2). */
+export interface CarrierFinancialRow {
+  carrier_id: string | null;
+  carrier: string;
+  claims: number;
+  requested_amount: string;
+  approved_amount: string;
+  paid_amount: string;
+  outstanding_amount: string;
+  currencies: string[];
+  by_balance_status: Record<string, number>;
+  by_category: CarrierFinancialCategoryRow[];
+}
+
+/** Money totals shared by the carrier financial reports (v2.1.2). */
+export interface CarrierFinancialTotals {
+  claims: number;
+  requested_amount: string;
+  approved_amount: string;
+  paid_amount: string;
+  outstanding_amount: string;
+  currencies: string[];
+}
+
+/** The carrier financial report from GET /analytics/carrier-financials (v2.1.2). */
+export interface CarrierFinancialReport {
+  organization_id: string;
+  from: string;
+  to: string;
+  carriers: CarrierFinancialRow[];
+  totals: CarrierFinancialTotals;
+}
+
+/** One carrier organization inside the agency carrier financial report (v2.1.2). */
+export interface AgencyCarrierFinancialCarrier {
+  carrier_organization_id: string;
+  carrier_organization_name: string;
+  from: string;
+  to: string;
+  carriers: CarrierFinancialRow[];
+  totals: CarrierFinancialTotals;
+}
+
+/** The agency carrier financial report from GET /agency/reports/carrier-financials (v2.1.2). */
+export interface AgencyCarrierFinancialReport {
+  agency_organization_id: string;
+  from: string;
+  to: string;
+  carriers: AgencyCarrierFinancialCarrier[];
+  totals: CarrierFinancialTotals;
 }
 
 /** One event-type row from GET /analytics/event-types (v1.5.1). */
@@ -1860,6 +1969,7 @@ export interface WorkflowStep {
 export interface Workflow {
   id: string;
   name: string;
+  template_key: string | null;
   description: string | null;
   trigger: string;
   trigger_label: string;
@@ -1871,6 +1981,20 @@ export interface Workflow {
   updated_by: string | null;
   created_at: string;
   updated_at: string;
+}
+
+/** A built-in expense recovery workflow template (v2.1.2). */
+export interface WorkflowTemplate {
+  key: string;
+  name: string;
+  description: string;
+  claim_category: string;
+  claim_category_label: string;
+  trigger: string;
+  trigger_label: string;
+  conditions: WorkflowCondition[];
+  steps: WorkflowStep[];
+  installed: boolean;
 }
 
 /** One step of a workflow run (v2.0.0). */

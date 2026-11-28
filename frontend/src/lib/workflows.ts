@@ -5,6 +5,7 @@ import type {
   WorkflowEvaluation,
   WorkflowRun,
   WorkflowStep,
+  WorkflowTemplate,
 } from "./types";
 
 /**
@@ -83,6 +84,34 @@ export const WORKFLOW_CONDITION_OPERATORS: { value: string; label: string }[] = 
 
 export async function listWorkflows(): Promise<Workflow[]> {
   const res = await apiFetch<{ data: Workflow[] }>("/workflows");
+  return res.data;
+}
+
+/**
+ * The built-in expense recovery workflow templates (v2.1.2):
+ * one ready-made workflow per charge category, each with its
+ * installed state for this organization. Any member may list.
+ */
+export async function listWorkflowTemplates(): Promise<WorkflowTemplate[]> {
+  const res = await apiFetch<{ data: WorkflowTemplate[] }>(
+    "/workflows/templates",
+  );
+  return res.data;
+}
+
+/**
+ * Install a built-in template as an ordinary workflow
+ * (v2.1.2). Needs manage-workflows and the Starter plan or
+ * better; a template installs at most once while its
+ * workflow stays active.
+ */
+export async function installWorkflowTemplate(
+  key: string,
+): Promise<Workflow> {
+  const res = await apiFetch<{ data: Workflow }>(
+    `/workflows/templates/${key}/install`,
+    { method: "POST", body: JSON.stringify({}) },
+  );
   return res.data;
 }
 

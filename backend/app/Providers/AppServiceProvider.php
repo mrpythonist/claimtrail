@@ -15,6 +15,7 @@ use App\Models\DocumentExtraction;
 use App\Models\EmailTemplate;
 use App\Models\EventCategory;
 use App\Models\EvidenceFile;
+use App\Models\EvidenceRequirement;
 use App\Models\EvidenceTemplate;
 use App\Models\ExportTemplate;
 use App\Models\Organization;
@@ -25,6 +26,7 @@ use App\Models\PartnerLink;
 use App\Models\ReferralCode;
 use App\Models\Shipment;
 use App\Models\ShipmentEvent;
+use App\Models\Workflow;
 use App\Models\WorkflowRun;
 use App\Observers\AuditObserver;
 use App\Observers\WebhookEventObserver;
@@ -120,6 +122,13 @@ class AppServiceProvider extends ServiceProvider
         // records, because they decide what a customer sees.
         OrganizationBranding::observe(AuditObserver::class);
         EmailTemplate::observe(AuditObserver::class);
+
+        // Expanded revenue recovery (v2.1.2): workflows and
+        // evidence requirements are audited like the other
+        // configuration records, because they decide what a
+        // claim must prove and what runs when it is created.
+        Workflow::observe(AuditObserver::class);
+        EvidenceRequirement::observe(AuditObserver::class);
 
         // Webhook events (v2.0.2): the observer fires the
         // claim, payment, document, and workflow-run events

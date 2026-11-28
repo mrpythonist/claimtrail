@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: ClaimTrail API
-  version: 2.1.1
+  version: 2.1.2
   description: >
     Multi-tenant transportation revenue recovery API. Milestones 1, 2,
     3, and 4 cover authentication, organizations, members, invitations,
@@ -101,6 +101,21 @@ info:
     no malware scanning. Email templates are stored,
     validated, and previewable; there is no real mailer, so a
     send-test writes to the mail log and delivers nothing.
+    Version 2.1.2 adds expanded revenue recovery: seven
+    more charge categories (fuel surcharge, tolls, storage,
+    redelivery, cancellation, trailer cleaning, after-hours),
+    per-category reconciliation totals and outstanding aging
+    by claim age, built-in expense recovery workflow
+    templates that install as ordinary workflows, carrier
+    financial reports per carrier and consolidated across an
+    agency's linked carriers, and evidence requirements
+    scoped by charge category with a minimum file count per
+    document. Carrier financials need view-analytics and
+    the reports entitlement; installing a template needs
+    manage-workflows and the Starter plan or better. Nothing
+    here submits a claim package to a broker: submission
+    stays hand-recorded, and billing still runs on the mock
+    provider.
 servers:
   - url: http://localhost:8000/api/v1
     description: Local development
@@ -3465,6 +3480,7 @@ paths:
                       document_category: { type: string }
                       label: { type: string, maxLength: 255 }
                       is_required: { type: boolean }
+                      min_files: { type: integer, minimum: 1, maximum: 10 }
                       sort_order: { type: integer, minimum: 0 }
       responses:
         "201":
@@ -3531,6 +3547,7 @@ paths:
                       document_category: { type: string }
                       label: { type: string, maxLength: 255 }
                       is_required: { type: boolean }
+                      min_files: { type: integer, minimum: 1, maximum: 10 }
                       sort_order: { type: integer, minimum: 0 }
       responses:
         "200":
@@ -6542,7 +6559,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
-  /comms/driver-links/{driverLink}:
+  /comms/driver-links/{link}:
     get:
       tags: [Communications]
       summary: One driver evidence link
@@ -6551,7 +6568,7 @@ paths:
         record, its state, and its expiry.
       parameters:
         - $ref: "#/components/parameters/OrganizationHeader"
-        - name: driverLink
+        - name: link
           in: path
           required: true
           schema: { type: string, format: uuid }
@@ -6576,7 +6593,7 @@ paths:
         Requires the manage-communications permission.
       parameters:
         - $ref: "#/components/parameters/OrganizationHeader"
-        - name: driverLink
+        - name: link
           in: path
           required: true
           schema: { type: string, format: uuid }
@@ -6593,7 +6610,7 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-  /comms/driver-links/{driverLink}/resend:
+  /comms/driver-links/{link}/resend:
     post:
       tags: [Communications]
       summary: Resend a driver evidence link
@@ -6605,7 +6622,7 @@ paths:
         manage-communications permission.
       parameters:
         - $ref: "#/components/parameters/OrganizationHeader"
-        - name: driverLink
+        - name: link
           in: path
           required: true
           schema: { type: string, format: uuid }
@@ -6623,13 +6640,13 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
-  /comms/driver-links/{driverLink}/submissions:
+  /comms/driver-links/{link}/submissions:
     get:
       tags: [Communications]
       summary: List submissions for a driver evidence link
       parameters:
         - $ref: "#/components/parameters/OrganizationHeader"
-        - name: driverLink
+        - name: link
           in: path
           required: true
           schema: { type: string, format: uuid }
@@ -6738,6 +6755,56 @@ paths:
                 properties:
                   data:
                     $ref: "#/components/schemas/ReconciliationSummary"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /reconciliation/by-category:
+    get:
+      tags: [Reconciliation]
+      summary: Reconciliation totals by charge category
+      description: >-
+        Per-claim balances grouped by charge category, using
+        the same per-claim definitions as the summary: due is
+        the approved amount when set, otherwise the requested
+        amount; outstanding is due minus paid, floored at
+        zero. Only categories with claims appear. Any member
+        may read it.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+      responses:
+        "200":
+          description: Per-category reconciliation totals
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ReconciliationByCategoryRow"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /reconciliation/aging:
+    get:
+      tags: [Reconciliation]
+      summary: Outstanding amounts by claim age
+      description: >-
+        Outstanding amounts grouped by claim age from the
+        claim's creation date: 0-30, 31-60, 61-90, and over
+        90 days. Settled claims (nothing outstanding) are
+        not counted. Any member may read it.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+      responses:
+        "200":
+          description: Outstanding aging
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ReconciliationAging"
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
   /reconciliation/ledger:
@@ -7077,6 +7144,41 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/AnalyticsCarrierRow"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /analytics/carrier-financials:
+    get:
+      tags: [Analytics]
+      summary: Carrier financials
+      description: >-
+        The organization's claims grouped by the carrier on
+        each claim's shipment, with requested, approved, paid,
+        and outstanding totals per carrier, a per-category
+        breakdown, and balance-status counts. Due is the
+        approved amount when set, otherwise the requested
+        amount; outstanding is due minus paid, floored at
+        zero. Claims on shipments with no carrier group
+        under "No carrier assigned". Query: from, to (dates,
+        default last 12 months). Requires view-analytics;
+        Free plan refused with 402.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: Carrier financials
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/CarrierFinancialReport"
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
   /analytics/event-types:
@@ -7491,6 +7593,61 @@ paths:
         "402": { $ref: "#/components/responses/PlanLimitExceeded" }
         "422": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /workflows/templates:
+    get:
+      tags: [Workflows]
+      summary: List expense recovery workflow templates
+      description: >-
+        The built-in expense recovery templates, one per
+        charge category, each with its installed state for
+        this organization. Any member may list them.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+      responses:
+        "200":
+          description: Workflow templates
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/WorkflowTemplate"
+        "404": { $ref: "#/components/responses/NotFound" }
+  /workflows/templates/{key}/install:
+    post:
+      tags: [Workflows]
+      summary: Install an expense recovery workflow template
+      description: >-
+        Install a built-in template as an ordinary workflow
+        that checks the evidence, asks an operations manager
+        to approve it, prepares a draft claim package, and
+        notifies the team. A template installs at most once
+        while its workflow stays active: a second install
+        is refused with 422. Requires manage-workflows;
+        Free plan refused with 402.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: key
+          in: path
+          required: true
+          schema: { type: string, enum: [lumper_recovery, toll_recovery, fuel_surcharge_recovery, storage_recovery] }
+      responses:
+        "201":
+          description: Workflow created from the template
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Workflow"
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
   /workflows/{workflow}:
     get:
       tags: [Workflows]
@@ -9722,6 +9879,46 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
+  /agency/reports/carrier-financials:
+    get:
+      tags: [Agency]
+      summary: Agency carrier financials (requires manage-agency, Agency plan)
+      description: >-
+        Carrier money totals consolidated across every
+        approved linked carrier the caller may see, plus
+        agency totals. Computed only from each carrier's own
+        recorded claims, shipments, and payments: due is the
+        approved amount when set, otherwise the requested
+        amount; outstanding is due minus paid, floored at
+        zero. An optional carrier filter narrows the report
+        to one linked carrier and 404s when the agency has
+        no active link for that carrier. Requires
+        manage-agency; plans below Agency refused with 402.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: date_from
+          in: query
+          schema: { type: string, format: date }
+        - name: date_to
+          in: query
+          schema: { type: string, format: date }
+        - name: carrier_organization_id
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Agency carrier financials
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/AgencyCarrierFinancialReport"
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
   /agency/partners:
     get:
       tags: [Agency]
@@ -11190,6 +11387,7 @@ components:
               document_category_label: { type: string }
               label: { type: string }
               is_required: { type: boolean }
+              min_files: { type: integer, minimum: 1, maximum: 10 }
               sort_order: { type: integer }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
@@ -11797,7 +11995,9 @@ components:
       type: string
       enum:
         [detention, layover, tonu, lumper, additional_stop,
-         additional_miles, other]
+         additional_miles, fuel_surcharge, tolls, storage,
+         redelivery, cancellation, trailer_cleaning,
+         after_hours, other]
     Claim:
       type: object
       properties:
@@ -11951,6 +12151,16 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CategoryLabel"
+        requirements_detail:
+          type: array
+          description: >-
+            One row per applicable required or optional
+            document category, with the minimum file count
+            and how many files are attached. A category
+            counts as collected only once its attached files
+            reach the minimum.
+          items:
+            $ref: "#/components/schemas/ReadinessRequirementDetail"
         readiness_percentage: { type: integer, minimum: 0, maximum: 100 }
         readiness_status: { type: string, enum: [not_started, partial, ready] }
         readiness_status_label: { type: string }
@@ -11966,6 +12176,14 @@ components:
       properties:
         value: { type: string }
         label: { type: string }
+    ReadinessRequirementDetail:
+      type: object
+      properties:
+        value: { type: string }
+        label: { type: string }
+        is_required: { type: boolean }
+        min_files: { type: integer, minimum: 1, maximum: 10 }
+        attached_count: { type: integer }
     ClaimRequirement:
       type: object
       properties:
@@ -11997,6 +12215,11 @@ components:
             id: { type: string, format: uuid }
             slug: { type: string }
             label: { type: string }
+        claim_category:
+          $ref: "#/components/schemas/ClaimCategory"
+          nullable: true
+        claim_category_label: { type: string, nullable: true }
+        min_files: { type: integer, minimum: 1, maximum: 10, description: How many attached files count this document as collected }
         document_category:
           $ref: "#/components/schemas/EvidenceDocumentCategory"
         document_category_label: { type: string }
@@ -12009,6 +12232,11 @@ components:
       required: [document_category]
       properties:
         event_category_id: { type: string, format: uuid, nullable: true, description: Null means every event type }
+        claim_category:
+          $ref: "#/components/schemas/ClaimCategory"
+          nullable: true
+          description: Null means every charge category
+        min_files: { type: integer, minimum: 1, maximum: 10, default: 1 }
         document_category:
           $ref: "#/components/schemas/EvidenceDocumentCategory"
         is_required: { type: boolean, default: true }
@@ -12918,6 +13146,50 @@ components:
         currencies:
           type: array
           items: { type: string }
+    ReconciliationByCategoryRow:
+      type: object
+      description: >-
+        Per-claim balances grouped by charge category, using
+        the same per-claim definitions as the summary: due is
+        the approved amount when set, otherwise the
+        requested amount; outstanding is due minus paid,
+        floored at zero.
+      properties:
+        claim_category:
+          $ref: "#/components/schemas/ClaimCategory"
+        claim_category_label: { type: string }
+        claims_count: { type: integer }
+        requested_amount: { type: string }
+        approved_amount: { type: string }
+        paid_amount: { type: string }
+        outstanding_amount: { type: string }
+        currencies:
+          type: array
+          items: { type: string }
+    ReconciliationAgingBucket:
+      type: object
+      properties:
+        key: { type: string, enum: [current, "31_60", "61_90", over_90] }
+        label: { type: string }
+        claims_count: { type: integer }
+        outstanding_amount: { type: string }
+    ReconciliationAging:
+      type: object
+      description: >-
+        Outstanding amounts by claim age, measured from the
+        claim's creation date. Settled claims (nothing
+        outstanding) are not counted.
+      properties:
+        organization_id: { type: string, format: uuid }
+        claims_count: { type: integer }
+        total_outstanding_amount: { type: string }
+        currencies:
+          type: array
+          items: { type: string }
+        buckets:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReconciliationAgingBucket"
     ReconciliationDiscrepancy:
       type: object
       properties:
@@ -13071,13 +13343,107 @@ components:
           properties:
             carrier_id: { type: string, format: uuid, nullable: true }
             carrier: { type: string }
+    CarrierFinancialCategoryRow:
+      type: object
+      properties:
+        claim_category:
+          $ref: "#/components/schemas/ClaimCategory"
+        claim_category_label: { type: string }
+        claims_count: { type: integer }
+        requested_amount: { type: string }
+        paid_amount: { type: string }
+        outstanding_amount: { type: string }
+    CarrierFinancialRow:
+      type: object
+      description: >-
+        Money for one carrier, from the organization's own
+        recorded claims, shipments, and payments. Due is the
+        approved amount when set, otherwise the requested
+        amount; outstanding is due minus paid, floored at
+        zero.
+      properties:
+        carrier_id: { type: string, format: uuid, nullable: true }
+        carrier: { type: string }
+        claims: { type: integer }
+        requested_amount: { type: string }
+        approved_amount: { type: string }
+        paid_amount: { type: string }
+        outstanding_amount: { type: string }
+        currencies:
+          type: array
+          items: { type: string }
+        by_balance_status:
+          type: object
+          properties:
+            unpaid: { type: integer }
+            partial: { type: integer }
+            paid: { type: integer }
+            overpaid: { type: integer }
+        by_category:
+          type: array
+          items:
+            $ref: "#/components/schemas/CarrierFinancialCategoryRow"
+    CarrierFinancialTotals:
+      type: object
+      properties:
+        claims: { type: integer }
+        requested_amount: { type: string }
+        approved_amount: { type: string }
+        paid_amount: { type: string }
+        outstanding_amount: { type: string }
+        currencies:
+          type: array
+          items: { type: string }
+    CarrierFinancialReport:
+      type: object
+      properties:
+        organization_id: { type: string, format: uuid }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        carriers:
+          type: array
+          items:
+            $ref: "#/components/schemas/CarrierFinancialRow"
+        totals:
+          $ref: "#/components/schemas/CarrierFinancialTotals"
+    AgencyCarrierFinancialCarrier:
+      type: object
+      properties:
+        carrier_organization_id: { type: string, format: uuid }
+        carrier_organization_name: { type: string }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        carriers:
+          type: array
+          items:
+            $ref: "#/components/schemas/CarrierFinancialRow"
+        totals:
+          $ref: "#/components/schemas/CarrierFinancialTotals"
+    AgencyCarrierFinancialReport:
+      type: object
+      description: >-
+        Carrier financials consolidated across every approved
+        linked carrier the agency may see, computed only from
+        each carrier's own recorded claims, shipments, and
+        payments.
+      properties:
+        agency_organization_id: { type: string, format: uuid }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        carriers:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgencyCarrierFinancialCarrier"
+        totals:
+          $ref: "#/components/schemas/CarrierFinancialTotals"
     AnalyticsEventTypeRow:
       type: object
       allOf:
         - $ref: "#/components/schemas/AnalyticsPerformanceRow"
         - type: object
           properties:
-            category: { type: string, enum: [detention, layover, tonu, lumper, additional_stop, additional_miles, other] }
+            category:
+              $ref: "#/components/schemas/ClaimCategory"
             category_label: { type: string }
     AnalyticsMonthlyPoint:
       type: object
@@ -13366,6 +13732,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
+        template_key: { type: string, nullable: true, description: Built-in template key when installed from a template, otherwise null }
         description: { type: string, nullable: true }
         trigger: { type: string }
         trigger_label: { type: string }
@@ -13399,6 +13766,31 @@ components:
               index: { type: integer }
               type: { type: string }
               label: { type: string }
+    WorkflowTemplate:
+      type: object
+      description: >-
+        A built-in expense recovery workflow template: one
+        ready-made workflow per charge category, checked
+        against the claim on creation, with an approval
+        checkpoint before the draft package is prepared.
+      properties:
+        key: { type: string, enum: [lumper_recovery, toll_recovery, fuel_surcharge_recovery, storage_recovery] }
+        name: { type: string }
+        description: { type: string }
+        claim_category:
+          $ref: "#/components/schemas/ClaimCategory"
+        claim_category_label: { type: string }
+        trigger: { type: string }
+        trigger_label: { type: string }
+        conditions:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkflowCondition"
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkflowStep"
+        installed: { type: boolean, description: True when an active workflow from this template already exists }
     WorkflowRunStep:
       type: object
       properties:

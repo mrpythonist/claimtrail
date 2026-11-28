@@ -21,9 +21,13 @@ use Illuminate\Validation\ValidationException;
  * accept it. The UI must carry that wording wherever readiness shows.
  *
  * Required categories come from the organization's evidence
- * requirements: global requirements (no event category) plus the ones
- * matching the claim event's category. A claim with no event sees
- * global requirements only.
+ * requirements: global requirements (no event category, no
+ * claim category) plus the ones matching the claim event's
+ * category or the claim's own category (v2.1.2). A claim with
+ * no event sees global requirements only. A requirement that
+ * names a document category needs min_files files of that
+ * category attached (default 1) before the category counts
+ * as collected.
  */
 class ReadinessService
 {
@@ -50,29 +54,55 @@ class ReadinessService
      * snapshot read — which made the missing-evidence endpoint
      * scale with the claim count (v2.0.3).
      *
+     * A required category counts as collected only when the
+     * claim has at least min_files files of that category
+     * attached (v2.1.2; min_files defaults to 1, so a
+     * requirement without an explicit minimum behaves exactly
+     * as before). When several applicable requirements name
+     * the same document category, the largest min_files wins:
+     * the strictest requirement is the one the claim must
+     * satisfy. The requirements_detail rows carry the
+     * per-category minimum and attached count so the UI can
+     * show "1 of 2 files" instead of only collected/missing.
+     *
      * @return array<string, mixed>
      */
     public function compute(Claim $claim): array
     {
         $requirements = $this->applicableRequirements($claim);
 
-        $required = $requirements->where('is_required', true)
-            ->map(fn (EvidenceRequirement $requirement) => $requirement->document_category->value)
-            ->unique()
-            ->values()
-            ->all();
+        $minimums = [];
+        $requiredFlags = [];
 
-        $optional = $requirements->where('is_required', false)
-            ->map(fn (EvidenceRequirement $requirement) => $requirement->document_category->value)
-            ->unique()
-            ->values()
-            ->all();
+        foreach ($requirements as $requirement) {
+            $category = $requirement->document_category->value;
+            $minimums[$category] = max($minimums[$category] ?? 1, (int) $requirement->min_files);
+            $requiredFlags[$category] = ($requiredFlags[$category] ?? false) || $requirement->is_required;
+        }
 
-        $attached = $this->attachedCategories($claim);
+        $required = array_keys(array_filter($requiredFlags));
+        $optional = array_keys(array_filter($requiredFlags, fn (bool $flag) => ! $flag));
+        $counts = $this->attachedCounts($claim);
 
-        $collected = array_values(array_intersect($required, $attached));
-        $missing = array_values(array_diff($required, $attached));
-        $optionalCollected = array_values(array_intersect($optional, $attached));
+        $collected = array_values(array_filter(
+            $required,
+            fn (string $category) => ($counts[$category] ?? 0) >= ($minimums[$category] ?? 1),
+        ));
+        $missing = array_values(array_diff($required, $collected));
+        $optionalCollected = array_values(array_filter(
+            $optional,
+            fn (string $category) => ($counts[$category] ?? 0) >= ($minimums[$category] ?? 1),
+        ));
+
+        $detail = array_map(function (string $category) use ($minimums, $counts, $requiredFlags) {
+            return [
+                'value' => $category,
+                'label' => EvidenceDocumentCategory::tryFrom($category)?->label() ?? $category,
+                'is_required' => $requiredFlags[$category],
+                'min_files' => $minimums[$category] ?? 1,
+                'attached_count' => $counts[$category] ?? 0,
+            ];
+        }, array_merge($required, $optional));
 
         $total = count($required);
         $percentage = $total === 0
@@ -96,6 +126,7 @@ class ReadinessService
             'collected' => $this->describeCategories($collected),
             'missing' => $this->describeCategories($missing),
             'optional_collected' => $this->describeCategories($optionalCollected),
+            'requirements_detail' => $detail,
             'readiness_percentage' => $percentage,
             'readiness_status' => $status->value,
             'readiness_status_label' => $status->label(),
@@ -198,15 +229,23 @@ class ReadinessService
     }
 
     /**
-     * Evidence requirements that apply to a claim: global rows plus
-     * rows matching the claim event's category.
+     * Evidence requirements that apply to a claim: global rows
+     * plus rows matching the claim event's category, narrowed
+     * by claim category where a row names one (v2.1.2).
+     *
+     * A row applies when its event category is null or matches
+     * the claim event's category AND its claim category is null
+     * or matches the claim's category. A row naming both an
+     * event category and a claim category applies only when
+     * both match.
      *
      * @return \Illuminate\Support\Collection<int, EvidenceRequirement>
      */
     protected function applicableRequirements(Claim $claim)
     {
         $eventCategoryId = $claim->event?->event_category_id;
-        $cacheKey = $claim->organization_id.'|'.($eventCategoryId ?? 'null');
+        $claimCategory = $claim->claim_category?->value;
+        $cacheKey = $claim->organization_id.'|'.($eventCategoryId ?? 'null').'|'.($claimCategory ?? 'null');
 
         if (! isset($this->requirementsCache[$cacheKey])) {
             $this->requirementsCache[$cacheKey] = EvidenceRequirement::forOrganization($claim->organization_id)
@@ -215,6 +254,13 @@ class ReadinessService
 
                     if ($eventCategoryId !== null) {
                         $query->orWhere('event_category_id', $eventCategoryId);
+                    }
+                })
+                ->where(function ($query) use ($claimCategory) {
+                    $query->whereNull('claim_category');
+
+                    if ($claimCategory !== null) {
+                        $query->orWhere('claim_category', $claimCategory);
                     }
                 })
                 ->get();
@@ -233,18 +279,32 @@ class ReadinessService
      */
     protected function attachedCategories(Claim $claim): array
     {
+        return array_keys($this->attachedCounts($claim));
+    }
+
+    /**
+     * How many evidence files of each document category are
+     * attached to the claim. Uses the loaded relation when the
+     * caller eager-loaded it.
+     *
+     * @return array<string, int>
+     */
+    protected function attachedCounts(Claim $claim): array
+    {
         $files = $claim->relationLoaded('evidenceFiles')
             ? $claim->evidenceFiles
             : $claim->evidenceFiles()->get();
 
-        return $files
-            ->pluck('document_category')
-            ->map(fn ($category) => $category instanceof EvidenceDocumentCategory
-                ? $category->value
-                : (string) $category)
-            ->unique()
-            ->values()
-            ->all();
+        $counts = [];
+
+        foreach ($files as $file) {
+            $category = $file->document_category instanceof EvidenceDocumentCategory
+                ? $file->document_category->value
+                : (string) $file->document_category;
+            $counts[$category] = ($counts[$category] ?? 0) + 1;
+        }
+
+        return $counts;
     }
 
     /**

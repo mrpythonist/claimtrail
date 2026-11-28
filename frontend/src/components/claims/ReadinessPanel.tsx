@@ -146,6 +146,29 @@ export function ReadinessPanel({
         />
       )}
 
+      {readiness.requirements_detail.some((row) => row.min_files > 1) && (
+        <div>
+          <h3 className="text-sm font-medium text-slate-700">
+            Minimum file counts
+          </h3>
+          <ul className="mt-2 divide-y divide-slate-100 rounded-md border border-slate-200">
+            {readiness.requirements_detail
+              .filter((row) => row.min_files > 1)
+              .map((row) => (
+                <li
+                  key={row.value}
+                  className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm"
+                >
+                  <p className="font-medium text-slate-900">{row.label}</p>
+                  <p className="text-slate-500">
+                    {row.attached_count} of {row.min_files} files attached
+                  </p>
+                </li>
+              ))}
+          </ul>
+        </div>
+      )}
+
       {readiness.snapshots.length > 0 && (
         <div>
           <h3 className="text-sm font-medium text-slate-700">

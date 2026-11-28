@@ -494,6 +494,7 @@ class WorkflowEngine
         return [
             'id' => (string) $workflow->getKey(),
             'name' => $workflow->name,
+            'template_key' => $workflow->template_key,
             'description' => $workflow->description,
             'trigger' => $workflow->trigger->value,
             'trigger_label' => $workflow->trigger->label(),

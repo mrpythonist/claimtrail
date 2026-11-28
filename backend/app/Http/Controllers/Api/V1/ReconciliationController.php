@@ -53,6 +53,30 @@ class ReconciliationController extends Controller
     }
 
     /**
+     * Totals per charge category (v2.1.2): the same per-claim
+     * balances as the summary, grouped by claim category.
+     * Any member may read.
+     */
+    public function byCategory(Request $request): JsonResponse
+    {
+        return response()->json([
+            'data' => $this->reconciliation->byCategory($this->organization($request)),
+        ]);
+    }
+
+    /**
+     * Outstanding amounts by claim age (v2.1.2): how much is
+     * still owed on claims of each age, in 0-30, 31-60, 61-90,
+     * and over-90-day buckets. Any member may read.
+     */
+    public function aging(Request $request): JsonResponse
+    {
+        return response()->json([
+            'data' => $this->reconciliation->aging($this->organization($request)),
+        ]);
+    }
+
+    /**
      * The payment ledger, newest first.
      *
      * Query: claim_id, payment_method, from (paid_at), to (paid_at).

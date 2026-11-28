@@ -16,6 +16,7 @@ class EvidenceTemplateItem extends Model
 
     protected $attributes = [
         'is_required' => true,
+        'min_files' => 1,
         'sort_order' => 0,
     ];
 
@@ -24,6 +25,7 @@ class EvidenceTemplateItem extends Model
         'document_category',
         'label',
         'is_required',
+        'min_files',
         'sort_order',
     ];
 
@@ -32,6 +34,7 @@ class EvidenceTemplateItem extends Model
         return [
             'document_category' => EvidenceDocumentCategory::class,
             'is_required' => 'boolean',
+            'min_files' => 'integer',
             'sort_order' => 'integer',
         ];
     }

@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Permission;
 use App\Services\AgencyService;
 use App\Services\BrandingService;
+use App\Services\CarrierFinancialService;
 use App\Services\EntitlementService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -41,6 +42,7 @@ class AgencyController extends Controller
     public function __construct(
         protected AgencyService $agency,
         protected BrandingService $branding,
+        protected CarrierFinancialService $carrierFinancials,
         protected EntitlementService $entitlements,
     ) {}
 
@@ -305,6 +307,36 @@ class AgencyController extends Controller
 
         return response()->json([
             'data' => $this->agency->consolidatedReport(
+                $organization,
+                $request->user(),
+                $validated['date_from'] ?? null,
+                $validated['date_to'] ?? null,
+                $validated['carrier_organization_id'] ?? null,
+            ),
+        ]);
+    }
+
+    /**
+     * The consolidated carrier financial report (v2.1.2): the
+     * carrier financial report for every linked carrier
+     * organization the caller may see, plus agency totals.
+     * Computed only from the linked carriers' own recorded
+     * claims and payments, from the reconciliation per-claim
+     * balances.
+     */
+    public function carrierFinancials(Request $request): JsonResponse
+    {
+        $organization = $this->organization($request);
+        $this->authorizeAgency($organization);
+
+        $validated = $request->validate([
+            'date_from' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'date_to' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'carrier_organization_id' => ['sometimes', 'nullable', 'string', 'uuid'],
+        ]);
+
+        return response()->json([
+            'data' => $this->carrierFinancials->consolidatedCarrierFinancials(
                 $organization,
                 $request->user(),
                 $validated['date_from'] ?? null,

@@ -45,7 +45,8 @@ class ReportTest extends TestCase
         $this->assertSame(2, $byType['detention']['count']);
         $this->assertSame(1, $byType['lumper']['count']);
         $this->assertSame(0, $byType['tonu']['count']);
-        $this->assertCount(7, $byType);
+        $this->assertSame(0, $byType['tolls']['count']);
+        $this->assertCount(14, $byType);
     }
 
     public function test_summary_money_follows_the_financial_definitions(): void

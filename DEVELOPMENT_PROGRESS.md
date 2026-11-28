@@ -6,30 +6,31 @@ chat (see "Push rule" below).
 
 ## Current checkpoint
 
-- **Last completed version:** v2.1.1 (Phase 7, White Label).
-  Built and independently verified 2026-11-28 ~18:41 PKT;
+- **Last completed version:** v2.1.2 (Phase 7, Expanded Revenue
+  Recovery). Built and independently verified 2026-11-28 ~19:45 PKT;
   **NOT yet pushed — awaiting Aqib's yes.** App version is now
-  **2.1.1**. Phase 7 CONTINUES (v2.1.0 Agency Management, v2.1.1
-  White Label; next is v2.1.2 Expanded Revenue Recovery).
-  Phase 6 is COMPLETE (v2.0.0 Workflow Engine, v2.0.1 AI Document
-  Processing, v2.0.2 API and Integrations, and v2.0.3 Enterprise
-  Readiness done). Phase 5 is complete (v1.5.0, v1.5.1, v1.5.2).
-  Phase 4 is complete (v1.3.0, v1.3.1, v1.3.2, v1.3.3). Phase 3 is
-  complete (v1.2.3). Phase 0 is complete (v0.1.0, v0.3.0,
-  v0.4.0, v0.5.0, v0.6.0 done; v0.2.0 interviews deferred,
-  still open). What remains before real customers is Aqib's
-  launch decision: open signups vs closed pilot first (pilot
-  prep is ready, no pilot customer recruited), plus the
-  person-only items in `docs/PRODUCTION-LAUNCH-CHECKLIST.md`
-  (lawyer review, real Stripe, real mailer, hosting, domain).
+  **2.1.2**. Phase 7 CONTINUES (v2.1.0 Agency Management, v2.1.1
+  White Label, v2.1.2 Expanded Revenue Recovery; next is v2.1.3
+  Integration Marketplace). Phase 6 is COMPLETE (v2.0.0 Workflow
+  Engine, v2.0.1 AI Document Processing, v2.0.2 API and Integrations,
+  and v2.0.3 Enterprise Readiness done). Phase 5 is complete
+  (v1.5.0, v1.5.1, v1.5.2). Phase 4 is complete (v1.3.0, v1.3.1,
+  v1.3.2, v1.3.3). Phase 3 is complete (v1.2.3). Phase 0 is
+  complete (v0.1.0, v0.3.0, v0.4.0, v0.5.0, v0.6.0 done; v0.2.0
+  interviews deferred, still open). What remains before real
+  customers is Aqib's launch decision: open signups vs closed
+  pilot first (pilot prep is ready, no pilot customer recruited),
+  plus the person-only items in
+  `docs/PRODUCTION-LAUNCH-CHECKLIST.md` (lawyer review, real Stripe,
+  real mailer, hosting, domain).
 - **Repo:** https://github.com/mrpythonist/claimtrail — branch `main`, remote
-  head `8108e77a` (v2.1.0, pushed 2026-11-28 ~18:07 PKT after Aqib's
-  yes + approval card). 33 files in the v2.1.0 commit, read-back verified
-  (all 33 blob SHAs match the new head exactly).
-- **Tests at v2.1.1:** 822 backend (4856 assertions) + 517 frontend, all
-  passing. `npm run build` succeeds (82/82 pages). Live HTTP smoke test:
-  66/66 steps plus 1 CLI check on a fresh SQLite DB (see the
-  2026-11-28 v2.1.1 log entry). OpenAPI 268 internal paths (355 ops)
+  head `2c72d4d4` (v2.1.1, pushed 2026-11-28 ~18:42 PKT after Aqib's
+  yes + approval card). 35 files in the v2.1.1 commit, read-back verified
+  (all 35 blob SHAs match the new head exactly).
+- **Tests at v2.1.2:** 843 backend (4980 assertions) + 529 frontend, all
+  passing. `npm run build` succeeds (83/83 pages). Live HTTP smoke test:
+  90/90 steps plus 1 CLI check on a fresh SQLite DB (see the
+  2026-11-28 v2.1.2 log entry). OpenAPI 274 internal paths (361 ops)
   plus 8 public paths (9 ops), verified to match the live routes
   exactly on both surfaces.
 - **Local-only files now pushed with v1.1.0:** `MASTER-CHECKLIST.md`,
@@ -38,10 +39,10 @@ chat (see "Push rule" below).
 
 ## Next task
 
-**v2.1.2 — Expanded Revenue Recovery** (MASTER-CHECKLIST.md, Phase 7,
+**v2.1.3 — Integration Marketplace** (MASTER-CHECKLIST.md, Phase 7,
 Partner Ecosystem) is the next build. **Status 2026-11-28:
-v2.1.1 BUILT AND VERIFIED, NOT YET PUSHED — awaiting Aqib's yes.**
-v2.1.0 PUSHED, head `8108e77a`, Phase 7 STARTED.
+v2.1.2 BUILT AND VERIFIED, NOT YET PUSHED — awaiting Aqib's yes.**
+v2.1.1 PUSHED, head `2c72d4d4`, Phase 7 CONTINUES.
 Before real customers, Aqib still has the launch decision: open
 signups vs closed pilot first (pilot prep ready, no pilot customer
 recruited) and the person-only items in
@@ -113,6 +114,255 @@ Aqib chose Phase 0 validation next; work starts with v0.1.0 on the
   Aqib's manual steps via the web UI.
 
 ## Daily log
+
+### 2026-11-28 — v2.1.2 Expanded Revenue Recovery built and verified (Phase 7 continues)
+
+- Gate check passed first (main agent): no other builder
+  was running, remote head on GitHub is `2c72d4d4`
+  (v2.1.1, pushed 2026-11-28 ~18:42 PKT), and no
+  `claimtrail-scratch-v212` existed. Build started
+  2026-11-28 ~19:00 PKT on Aqib's "Start v2.1.2 now" in the
+  main chat. This is the THIRD version of Phase 7 (Partner
+  Ecosystem). Next is v2.1.3 (confirm from
+  MASTER-CHECKLIST.md at the time).
+- Spec: MASTER-CHECKLIST.md v2.1.2 (5 items). All five
+  verified live and checked.
+- Backend (new): `App\\Enums\\ClaimCategory` extended with
+  seven cases (fuel_surcharge, tolls, storage, redelivery,
+  cancellation, trailer_cleaning, after_hours; fourteen
+  total); `EventCategorySeeder` extended with the same
+  seven system categories. Migration
+  `2026_11_28_101500_expand_revenue_recovery.php`
+  (`evidence_requirements.claim_category` nullable +
+  `min_files` default 1; `evidence_template_items.min_files`
+  default 1; `workflows.template_key` nullable, indexed).
+  Models: `EvidenceRequirement` (claim_category cast to
+  ClaimCategory, min_files), `EvidenceTemplateItem`
+  (min_files), `Workflow` (template_key fillable).
+  `ReadinessService` scopes requirements by claim category
+  as well as event category (cache key includes the claim
+  category); a required category counts as collected only
+  when attached files reach min_files (largest min_files
+  wins when several rows name the same category); new
+  `requirements_detail` rows carry per-category minimum
+  and attached count; `attachedCategories()` derives from
+  the new `attachedCounts()` helper.
+  `ReconciliationService::byCategory()` (per-claim
+  balances grouped by charge category) and `::aging()`
+  (outstanding by claim age: current 0–30, 31_60, 61_90,
+  over_90 days); controller methods + routes `GET
+  /reconciliation/by-category` and `GET
+  /reconciliation/aging`, reads open to any member
+  following the existing reconciliation pattern.
+  `backend/config/expense-workflows.php` with four
+  templates (lumper_recovery, toll_recovery,
+  fuel_surcharge_recovery, storage_recovery), each
+  `claim.created` with one `claim.claim_category equals`
+  condition and steps evidence_check, approval
+  (operations_manager), prepare_package, notify; new
+  `WorkflowTemplateService` (list/find/definition/
+  isInstalled/install; install refused 422 if already
+  installed and active, or on name collision);
+  `WorkflowController` gained `GET /workflows/templates`
+  and `POST /workflows/templates/{key}/install`
+  (manage-workflows + workflows entitlement, Free 402),
+  template definitions validated against the shared
+  `workflowRules()` before install; `presentWorkflow()`
+  includes template_key; routes added before
+  `/workflows/{workflow}` to avoid shadowing.
+  `CarrierFinancialService` (`carrierFinancials()` groups
+  an org's claims by the carrier on each claim's shipment
+  using reconciliation per-claim balances, due = approved
+  ?? requested, paid = recovered_amount, outstanding =
+  max(0, due − paid), with per-category breakdown and
+  balance-status counts; `consolidatedCarrierFinancials()`
+  runs the same for every approved linked carrier the
+  caller may see, plus agency totals) and endpoints `GET
+  /analytics/carrier-financials` (view-analytics + reports
+  entitlement, Free 402) and `GET
+  /agency/reports/carrier-financials` (manage-agency +
+  Agency plan, 402 below; unlinked carrier 404).
+  `EvidenceRequirementController` accepts claim_category
+  and min_files (1–10); duplicate check scopes on event
+  category + claim category; update merge preserves the
+  existing claim_category.
+  `EvidenceRequirementResource` and
+  `EvidenceTemplateResource` return claim_category /
+  claim_category_label / min_files; template item
+  rules/sync store min_files. `AuditObserver` AUDITABLE
+  extended with `Workflow` (name, template_key, trigger,
+  is_active) and `EvidenceRequirement` (event_category_id,
+  claim_category, document_category, is_required,
+  min_files, notes); both models registered in
+  `AppServiceProvider`. Audit action names are
+  `{snake_entity}.created` (evidence_requirement.created,
+  workflow.created) and entity_type is the short class
+  name (EvidenceRequirement, Workflow), per
+  `AuditService::recordFor`.
+- Backend edits: `config/app.php` version 2.1.2;
+  HealthCheckTest version 2.1.1 to 2.1.2;
+  `AnalyticsTest.php:262` and `ReportTest.php:48`
+  hardcoded 7 categories — updated to 14, with
+  assertions that the new categories (e.g. tolls) appear
+  with 0 claims.
+- Frontend: types in `src/lib/types.ts` (ClaimCategory +7
+  values; `EvidenceTemplateItem.min_files`;
+  `EvidenceRequirement` + claim_category /
+  claim_category_label / min_files;
+  `Readiness.requirements_detail`;
+  `Workflow.template_key`; new
+  `ReconciliationByCategoryRow`,
+  `ReconciliationAgingBucket`, `ReconciliationAging`,
+  `WorkflowTemplate`, `CarrierFinancialCategoryRow`,
+  `CarrierFinancialRow`, `CarrierFinancialTotals`,
+  `CarrierFinancialReport`,
+  `AgencyCarrierFinancialCarrier`,
+  `AgencyCarrierFinancialReport`); `src/lib/claims.ts`
+  `CLAIM_CATEGORIES` +7 entries; lib clients
+  `reconciliation.ts` (+ getReconciliationByCategory,
+  getReconciliationAging), `workflows.ts` (+
+  listWorkflowTemplates, installWorkflowTemplate),
+  `claim-analytics.ts` (+ getCarrierFinancials), `agency.ts`
+  (+ getAgencyCarrierFinancials). Reconciliation page
+  gains "Totals by charge category" and "Aging of
+  outstanding amounts" cards; workflows page gains an
+  "Expense recovery templates" card (install button for
+  managers, "Installed" state); new page
+  `src/app/(app)/analytics/carrier-financials/page.tsx`
+  (totals, date range, per-carrier tables with category
+  breakdown, canViewAnalytics gate) linked from the
+  analytics page; agency page reports tab gains a
+  "Carrier financials" card reusing the consolidated-report
+  filters; evidence-requirements settings page gains
+  Charge category select + Minimum files input (1–10) and
+  table columns for both; `ReadinessPanel` gains a
+  "Minimum file counts" section for rows with min_files
+  > 1.
+- OpenAPI: `docs/openapi.yaml` info.version 2.1.2 plus a
+  v2.1.2 paragraph in the description stating the honest
+  limits; `ClaimCategory` enum +7; `Readiness` +
+  requirements_detail (new `ReadinessRequirementDetail`
+  schema); `EvidenceRequirement` + claim_category /
+  claim_category_label / min_files; `EvidenceTemplate`
+  items + min_files; `Workflow` + template_key; new
+  schemas `ReconciliationByCategoryRow`,
+  `ReconciliationAgingBucket`, `ReconciliationAging`,
+  `WorkflowTemplate`, `CarrierFinancialCategoryRow`,
+  `CarrierFinancialRow`, `CarrierFinancialTotals`,
+  `CarrierFinancialReport`,
+  `AgencyCarrierFinancialCarrier`,
+  `AgencyCarrierFinancialReport`; 6 new paths (`GET
+  /reconciliation/by-category`, `GET
+  /reconciliation/aging`, `GET /workflows/templates`,
+  `POST /workflows/templates/{key}/install`, `GET
+  /analytics/carrier-financials`, `GET
+  /agency/reports/carrier-financials`). The diff vs live
+  `artisan route:list --json` is EXACT on both surfaces:
+  internal 274 paths / 361 ops (was 268 / 355, +6),
+  public 8 paths / 9 ops (unchanged). Pre-existing drift
+  found and fixed by the diff: the spec used
+  `{driverLink}` on the 4 comms driver-links routes, but
+  the live routes use `{link}` (v1.3.3-era drift); the
+  spec was corrected to `{link}` (7 occurrences), the
+  route parameter was not renamed.
+- Live HTTP smoke (fresh SQLite DB, built-in PHP server
+  on port 8134, `QUEUE_CONNECTION=sync`; script
+  `~/workspace/claimtrail-scratch-v212/smoke/smoke-v212.py`,
+  runner `run-smoke.sh`): **90/90 steps plus 1 CLI check**
+  (revenue-recovery migration present in migrate:status).
+  All checks passed, including: ops health version 2.1.2;
+  tolls/fuel_surcharge claims 201, unknown category 422;
+  by-category tolls 2 claims / 900.00 requested / 700.00
+  outstanding, detention settled 0.00; aging current 2
+  claims / 700.00, then over-90 1 claim / 400.00 after
+  backdating one claim 100 days via SQL; templates list 4
+  keys all uninstalled; install toll_recovery 201 with
+  template_key, double install 422, unknown template 404,
+  Free install 402; installed workflow fired once on a new
+  tolls claim (run waiting_approval at the approval step,
+  evidence_check completed) and did not fire on a
+  detention claim; carrier financials live — Alpha 5
+  claims / 1,320.00 requested / 670.00 outstanding, Beta 1
+  claim / 400.00, totals 6 claims / 1,070.00 outstanding,
+  Alpha tolls category 750.00 requested; Free carrier
+  financials 402; link A→B approved; agency consolidated
+  report covers org B with matching 1,070.00 totals,
+  carrier filter narrows, unlinked filter 404, Starter org
+  as agency 402; requirement tolls + min_files 2 created
+  201, duplicate scope 422, min_files 0 and 11 refused
+  422; readiness showed min 2 / attached 0, still missing
+  at 1 of 2 files, collected at 2 of 2 files (two real PDF
+  uploads + attaches, both 201); audit rows for the
+  evidence requirement and the installed workflow present
+  (entity_type is the short class name, not the FQCN).
+- Defects found and fixed in this build:
+  - **Tenant-scope bug in `CarrierFinancialService`
+    (real bug, not a test issue):** under the agency org,
+    the eager-loaded `shipment->carrier` relation resolved
+    to null because the `BelongsToOrganization` global
+    scope limits Carrier/Shipment queries to the resolved
+    org. Fixed by loading carrier names with
+    `Carrier::withoutGlobalScope('organization')` and
+    eager-loading the shipment with the scope removed.
+  - `attachEvidence` returns 201, not 200 (test helper
+    corrected to `assertCreated()`).
+  - `created_at` update silently dropped in tests (not
+    fillable on Claim) — fixed with
+    `forceFill(...)->save()`.
+  - `by_category` row order is nondeterministic when
+    claims share a timestamp — test now keys rows by
+    category.
+  - `AnalyticsTest.php:262` and `ReportTest.php:48`
+    hardcoded 7 categories — updated to 14.
+  - `EventCategorySeeder` after-hours description had an
+    apostrophe that broke PHP parsing — reworded to "A
+    delivery or pickup outside normal facility hours."
+  - Smoke-script bugs: `req()` returns 3 values (several
+    helpers unpacked 2); the `run_queue()` custom env
+    override dropped (parent shell already exports
+    `PHP_INI_SCAN_DIR`); the audit SQL used the wrong
+    column (`auditable_type` does not exist — the column
+    is `entity_type`) and the wrong value (short class
+    name, not the FQCN).
+  - Frontend build first failed typecheck on the
+    ReadinessPanel test (missing `claimId`/`overriding`
+    props) — fixed by using the existing `renderPanel()`
+    helper. Frontend test fixes: `getByText("80.00")` and
+    `getByText("Carrier One")` became ambiguous with the
+    new sections — changed to `getAllByText(...).length`
+    assertions; "viewer" IS in `ANALYTICS_VIEWERS` in
+    `src/lib/permissions.ts`, so the carrier-financials
+    permission-gate test was replaced with a backend-error
+    test; `Workflow` fixtures in lib and page tests needed
+    `template_key: null`; `ReadinessPanel` fixture needed
+    `requirements_detail`.
+- Verification numbers: backend **843 tests / 4,980
+  assertions, 0 failures** (was 822 / 4,856; +21 tests,
+  +124 assertions; 809 warnings are the pre-existing
+  phpdotenv missing-`.env` noise). New
+  `backend/tests/Feature/RevenueRecoveryTest.php`: 21
+  tests / 109 assertions, all passing. Frontend **529
+  tests / 70 files, 0 failures** (was 517 / 69; +12 tests,
+  +1 file). Build **83/83 pages** (was 82/82; +1, the new
+  carrier-financials page). OpenAPI exact on both
+  surfaces (internal 274/361, public 8/9). Live smoke
+  90/90 + 1 CLI. New doc
+  `docs/EXPANDED-REVENUE-RECOVERY.md`.
+- Honest limits (unchanged): still NO submission channel
+  (the app never sends a claim package to a broker;
+  "submitted" is hand-recorded); billing runs on the mock
+  provider (real Stripe is a later swap); no real mailer
+  (any email feature writes to the mail log and delivers
+  nothing); no live DNS/TLS provisioning; no malware
+  scanning on uploads; Sanctum tokens never expire and
+  the token lives in localStorage (standing gap); no
+  carrier deletion. Nothing verified on Docker, live
+  Postgres, live Redis, S3, a real mailer, or browser E2E
+  — none of those exist on this VM.
+- Nothing is pushed. The main agent runs its own
+  independent verification and delivers the ready-to-push
+  notice, pushing only on Aqib's explicit yes + approval
+  card.
 
 ### 2026-11-28 — v2.1.1 White Label built and verified (Phase 7 continues)
 

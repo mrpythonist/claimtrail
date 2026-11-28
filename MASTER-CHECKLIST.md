@@ -685,11 +685,11 @@ Goal: Build a complete, production-ready, profitable B2B SaaS platform.
 
 ### v2.1.2 — Expanded Revenue Recovery
 
-- [ ] Additional charge categories.
-- [ ] Expanded billing reconciliation.
-- [ ] Applicable expense recovery workflows.
-- [ ] Carrier financial reports.
-- [ ] Expanded evidence requirements.
+- [x] Additional charge categories.
+- [x] Expanded billing reconciliation.
+- [x] Applicable expense recovery workflows.
+- [x] Carrier financial reports.
+- [x] Expanded evidence requirements.
 
 ### v2.1.3 — Integration Marketplace
 

@@ -464,6 +464,8 @@ Route::prefix('v1')->middleware('correlation')->group(function () {
             // money: the ledger only records what the org says
             // it received.
             Route::get('/reconciliation/summary', [ReconciliationController::class, 'summary']);
+            Route::get('/reconciliation/by-category', [ReconciliationController::class, 'byCategory']);
+            Route::get('/reconciliation/aging', [ReconciliationController::class, 'aging']);
             Route::get('/reconciliation/ledger', [ReconciliationController::class, 'ledger']);
             Route::get('/reconciliation/ledger/{payment}', [ReconciliationController::class, 'showPayment']);
             Route::post('/reconciliation/claims/{claim}/payments', [ReconciliationController::class, 'recordPayment']);
@@ -490,6 +492,7 @@ Route::prefix('v1')->middleware('correlation')->group(function () {
             Route::get('/analytics/overview', [AnalyticsController::class, 'overview']);
             Route::get('/analytics/brokers', [AnalyticsController::class, 'brokers']);
             Route::get('/analytics/carriers', [AnalyticsController::class, 'carriers']);
+            Route::get('/analytics/carrier-financials', [AnalyticsController::class, 'carrierFinancials']);
             Route::get('/analytics/event-types', [AnalyticsController::class, 'eventTypes']);
             Route::get('/analytics/monthly', [AnalyticsController::class, 'monthly']);
             Route::get('/analytics/yearly', [AnalyticsController::class, 'yearly']);
@@ -531,6 +534,11 @@ Route::prefix('v1')->middleware('correlation')->group(function () {
             Route::post('/workflows/runs/{run}/retry', [WorkflowController::class, 'retryRun']);
             Route::post('/workflows/runs/{run}/approve', [WorkflowController::class, 'approveRun']);
             Route::post('/workflows/runs/{run}/reject', [WorkflowController::class, 'rejectRun']);
+            // Expense recovery templates (v2.1.2): the template
+            // routes come before /workflows/{workflow} so
+            // /workflows/templates is not read as a workflow id.
+            Route::get('/workflows/templates', [WorkflowController::class, 'templates']);
+            Route::post('/workflows/templates/{key}/install', [WorkflowController::class, 'installTemplate']);
             Route::get('/workflows', [WorkflowController::class, 'index']);
             Route::post('/workflows', [WorkflowController::class, 'store']);
             Route::get('/workflows/{workflow}', [WorkflowController::class, 'show']);
@@ -651,6 +659,7 @@ Route::prefix('v1')->middleware('correlation')->group(function () {
             Route::get('/agency/carriers/{carrierOrganizationId}/claims', [AgencyController::class, 'listCarrierClaims']);
             Route::get('/agency/carriers/{carrierOrganizationId}/claims/{claim}', [AgencyController::class, 'showCarrierClaim']);
             Route::get('/agency/reports/consolidated', [AgencyController::class, 'consolidatedReport']);
+            Route::get('/agency/reports/carrier-financials', [AgencyController::class, 'carrierFinancials']);
             Route::get('/agency/partners', [AgencyController::class, 'listLinks']);
             Route::post('/agency/partners', [AgencyController::class, 'storeLink']);
             Route::get('/agency/partners/{partnerLink}', [AgencyController::class, 'showLink']);
