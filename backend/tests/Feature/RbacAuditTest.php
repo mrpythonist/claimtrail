@@ -152,6 +152,13 @@ class RbacAuditTest extends TestCase
             // single-use by default.
             ['GET', 'api/v1/driver-evidence/{token}'],
             ['POST', 'api/v1/driver-evidence/{token}/submit'],
+            // White-label public surface (v2.1.1): the logo
+            // stream and the custom-domain resolver are public
+            // because a branded customer portal needs them
+            // without an account; they reveal only public
+            // branding or a 404.
+            ['GET', 'api/v1/branding/logo/{organization}'],
+            ['GET', 'api/v1/branding/resolve'],
         ];
 
         foreach (Route::getRoutes()->getRoutes() as $route) {

@@ -465,6 +465,22 @@ export function canManageAgency(role: OrganizationRole | null | undefined): bool
   return isOneOf(role, AGENCY_MANAGERS);
 }
 
+// ManageBranding in the backend map (config/permissions.php):
+// Owner, Admin, and Operations Manager. They edit branding
+// and email templates. Branding writes also need the Agency
+// plan: every other plan is refused with a 402. Agency
+// partners scoped to a carrier may set that carrier's
+// branding through the agency surface instead.
+const BRANDING_MANAGERS: OrganizationRole[] = [
+  "owner",
+  "admin",
+  "operations_manager",
+];
+
+export function canManageBranding(role: OrganizationRole | null | undefined): boolean {
+  return isOneOf(role, BRANDING_MANAGERS);
+}
+
 export function roleLabel(role: OrganizationRole): string {
   switch (role) {
     case "owner":

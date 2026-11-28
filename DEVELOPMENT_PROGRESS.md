@@ -6,13 +6,15 @@ chat (see "Push rule" below).
 
 ## Current checkpoint
 
-- **Last completed version:** v2.1.0 (Phase 7, Agency
-  Management). App version is now **2.1.0**. Phase 7 is STARTED
-  (v2.1.0 first version; next is v2.1.1 White Label). Phase 6 is
-  COMPLETE (v2.0.0 Workflow Engine, v2.0.1 AI Document Processing,
-  v2.0.2 API and Integrations, and v2.0.3 Enterprise Readiness
-  done). Phase 5 is complete (v1.5.0, v1.5.1, v1.5.2). Phase 4
-  is complete (v1.3.0, v1.3.1, v1.3.2, v1.3.3). Phase 3 is
+- **Last completed version:** v2.1.1 (Phase 7, White Label).
+  Built and independently verified 2026-11-28 ~18:41 PKT;
+  **NOT yet pushed — awaiting Aqib's yes.** App version is now
+  **2.1.1**. Phase 7 CONTINUES (v2.1.0 Agency Management, v2.1.1
+  White Label; next is v2.1.2 Expanded Revenue Recovery).
+  Phase 6 is COMPLETE (v2.0.0 Workflow Engine, v2.0.1 AI Document
+  Processing, v2.0.2 API and Integrations, and v2.0.3 Enterprise
+  Readiness done). Phase 5 is complete (v1.5.0, v1.5.1, v1.5.2).
+  Phase 4 is complete (v1.3.0, v1.3.1, v1.3.2, v1.3.3). Phase 3 is
   complete (v1.2.3). Phase 0 is complete (v0.1.0, v0.3.0,
   v0.4.0, v0.5.0, v0.6.0 done; v0.2.0 interviews deferred,
   still open). What remains before real customers is Aqib's
@@ -21,16 +23,13 @@ chat (see "Push rule" below).
   person-only items in `docs/PRODUCTION-LAUNCH-CHECKLIST.md`
   (lawyer review, real Stripe, real mailer, hosting, domain).
 - **Repo:** https://github.com/mrpythonist/claimtrail — branch `main`, remote
-  head `8063bc8c` (v2.0.3, pushed 2026-11-28 ~17:22 PKT after Aqib's
-  yes + approval card). 55 files in the v2.0.3 commit, read-back verified
-  (all 55 blob SHAs match the new head exactly). **v2.1.0 is built and
-  verified locally but NOT pushed yet** — awaiting Aqib's yes + approval
-  card (see the 2026-11-28 v2.1.0 log entry; delta manifest at
-  `~/workspace/claimtrail-v210-paths-manifest.json`).
-- **Tests at v2.1.0:** 807 backend (4725 assertions) + 506 frontend, all
-  passing. `npm run build` succeeds (81/81 pages). Live HTTP smoke test:
-  85/85 steps plus 2 CLI checks on a fresh SQLite DB (see the
-  2026-11-28 v2.1.0 log entry). OpenAPI 259 internal paths (340 ops)
+  head `8108e77a` (v2.1.0, pushed 2026-11-28 ~18:07 PKT after Aqib's
+  yes + approval card). 33 files in the v2.1.0 commit, read-back verified
+  (all 33 blob SHAs match the new head exactly).
+- **Tests at v2.1.1:** 822 backend (4856 assertions) + 517 frontend, all
+  passing. `npm run build` succeeds (82/82 pages). Live HTTP smoke test:
+  66/66 steps plus 1 CLI check on a fresh SQLite DB (see the
+  2026-11-28 v2.1.1 log entry). OpenAPI 268 internal paths (355 ops)
   plus 8 public paths (9 ops), verified to match the live routes
   exactly on both surfaces.
 - **Local-only files now pushed with v1.1.0:** `MASTER-CHECKLIST.md`,
@@ -39,10 +38,10 @@ chat (see "Push rule" below).
 
 ## Next task
 
-**v2.1.1 — White Label** (MASTER-CHECKLIST.md, Phase 7,
+**v2.1.2 — Expanded Revenue Recovery** (MASTER-CHECKLIST.md, Phase 7,
 Partner Ecosystem) is the next build. **Status 2026-11-28:
-v2.1.0 READY TO PUSH, not pushed — awaiting Aqib's yes +
-approval card. Phase 7 STARTED (v2.1.0 first version).**
+v2.1.1 BUILT AND VERIFIED, NOT YET PUSHED — awaiting Aqib's yes.**
+v2.1.0 PUSHED, head `8108e77a`, Phase 7 STARTED.
 Before real customers, Aqib still has the launch decision: open
 signups vs closed pilot first (pilot prep ready, no pilot customer
 recruited) and the person-only items in
@@ -114,6 +113,198 @@ Aqib chose Phase 0 validation next; work starts with v0.1.0 on the
   Aqib's manual steps via the web UI.
 
 ## Daily log
+
+### 2026-11-28 — v2.1.1 White Label built and verified (Phase 7 continues)
+
+- Gate check passed first (main agent): no other builder
+  was running, remote head on GitHub is `8108e77a`
+  (v2.1.0, pushed 2026-11-28 ~18:07 PKT), and no
+  `claimtrail-scratch-v211` existed. Build started
+  2026-11-28 ~18:08 PKT on Aqib's "Start v2.1.1 now" in the
+  main chat. This is the SECOND version of Phase 7 (Partner
+  Ecosystem). Next is v2.1.2 (confirm from
+  MASTER-CHECKLIST.md at the time).
+- Spec: MASTER-CHECKLIST.md v2.1.1 (7 items). All seven
+  verified and checked.
+- Backend (new): `backend/config/branding.php` (defaults:
+  primary #245583, accent #d97706, background #ffffff; logo
+  max 2048 KB, mimes png/jpg/jpeg/webp/svg; built-in email
+  templates with per-key placeholder lists:
+  `claim_submitted` (organization_name, claim_reference,
+  shipment_reference, driver_name, amount, currency),
+  `payment_received` (organization_name, claim_reference,
+  driver_name, amount, currency),
+  `driver_evidence_request` (organization_name,
+  shipment_reference, driver_name, portal_url)); migration
+  `2026_11_28_101400_create_branding_tables.php`
+  (`organization_brandings`, one-to-one on
+  `organization_id`; `email_templates` with nullable
+  `partner_link_id`, unique per (organization, key, scope));
+  models `OrganizationBranding` (`forOrganization()`
+  firstOrCreate with config defaults; `displayName()`
+  falls back to the org name; `hasLogo()`),
+  `EmailTemplate` (`keys()` from config;
+  `isPartnerOverride()`); `App\\Permission` addition
+  `ManageBranding` (manage-branding, owner/admin/
+  operations_manager; agency partners scoped to a carrier
+  may set that carrier's branding through the agency
+  surface); `EntitlementService` `white_label` limit
+  (Agency plan only) + `authorizeWhiteLabel()` (402 for
+  Free/Starter/Growth/Fleet); reads stay ungated by design.
+  `App\\Services\\BrandingService` (`brandingFor`,
+  `presentBranding` (logo_url is the public logo route;
+  `custom_domain_status` is always "recorded" or null),
+  `publicBrandingPayload`, `updateBranding` (domain
+  validation: valid hostname, unique across orgs, never the
+  app's own host), `uploadLogo` (private disk
+  `branding/logos/{org}/{uuid}.{ext}`, deletes the old
+  file), `deleteLogo`, `logoResponse`, `resolveByDomain`,
+  template CRUD with `templateFor()` (partner override
+  first, then org default, then built-in), `render()` (only
+  listed placeholders replaced, unknown left untouched),
+  `renderPreview()` (fixed sample context: CT-SAMPLE-1,
+  LOAD-SAMPLE-1, Alex Driver, 250.00 USD), `sendTest()`
+  (Mail::to()->send, returns rendered + `mailed_via` =
+  config mail.default)). `App\\Mail\\BrandingTemplateMail`
+  (subject = rendered subject; htmlString =
+  nl2br(e(body))). `BrandingController` (tenant routes
+  GET/PUT /branding, POST/DELETE /branding/logo, template
+  CRUD + /preview + /send-test; public GET
+  /branding/logo/{organization} and GET /branding/resolve,
+  both throttled 60,1; reads open to every member on every
+  plan, writes need manage-branding + Agency plan).
+  `AgencyController` carrier-branding endpoints
+  (GET/PUT /agency/carriers/{carrierOrganizationId}/branding;
+  GET needs a view grant, PUT a manage grant; the
+  white-label gate runs on the agency org; logo upload stays
+  with the carrier org itself).
+  `DriverEvidenceSubmissionController::show()` merges the
+  public branding payload into the public link payload.
+  `routes/api.php`: 13 tenant routes + 2 public routes (15
+  operations over 9 paths). `RbacAuditTest` public list
+  extended with the two public branding routes.
+- Backend edits: `config/app.php` version 2.1.1;
+  `config/permissions.php`, `app/Permission.php`,
+  `App\\Services\\EntitlementService`,
+  `App\\Services\\AuditService` (AUDITABLE lists for
+  `OrganizationBranding` and `EmailTemplate`),
+  `App\\Providers\\AppServiceProvider` (observer
+  registration), HealthCheckTest version 2.1.0 to 2.1.1.
+  Pre-existing tests updated only for the version bump.
+- Frontend: `src/lib/branding.ts` (typed client for all 15
+  contract endpoints, including the multipart logo upload
+  via `apiUpload`), `src/lib/permissions.ts`
+  (`canManageBranding`: owner/admin/operations_manager),
+  branding types in `src/lib/types.ts`
+  (`OrganizationBranding`, `PublicBranding`,
+  `EmailTemplateKey`, `EmailTemplate`,
+  `EmailTemplatePreview`, `EmailTemplateSendTest`,
+  `ResolvedCustomDomain`; optional `branding` on
+  `DriverEvidencePage`), AppShell "White Label" nav entry
+  (Workspace section), `/branding` page (4 tabs: Branding,
+  Logo, Email Templates, Carriers — the Carriers tab only
+  appears for agencies with approved partner links),
+  `BrandingTheme` component (sets `--ct-primary` /
+  `--ct-accent` / `--ct-background` on the document element
+  from GET /branding; fails silently, defaults stay),
+  `globals.css` brand-600 token reads
+  `var(--ct-primary, #245583)`, driver-evidence page
+  branded banner (logo, display name in the primary color,
+  tagline) plus an accent-colored submit button. Tests:
+  `src/lib/__tests__/branding.test.ts` (7 tests) and
+  `src/app/(app)/branding/__tests__/page.test.tsx` (4
+  tests).
+- Docs: new `docs/WHITE-LABEL.md` (definitions, honest
+  limits, what is recorded vs computed); OpenAPI WhiteLabel
+  tag (9 new paths, 15 new operations, 7 new schemas),
+  `info.version` 2.1.1, description extended; CHANGELOG
+  [2.1.1]. OpenAPI counts: 268 internal paths (355 ops),
+  public spec unchanged at 8 paths (9 ops).
+- Verification: full backend suite re-run: **822 tests /
+  4856 assertions, 0 failures** (was 807/4725 at v2.1.0;
+  +15 new WhiteLabelTest tests, 105 assertions; the other
+  +26 assertions come from `RbacAuditTest`'s route sweep
+  over the 15 new operations). Frontend: **517 tests in 69
+  files, 0 failures; `npm run build` 82/82 pages** including
+  `/branding` (81 at v2.1.0 + 1). Live HTTP smoke on a fresh
+  SQLite DB (built-in server, port 8134): **66/66 steps**
+  — Agency plan via mock checkout for the agency and the
+  carrier org, ops health version 2.1.1, branding read
+  defaults on a Free org, Free 402 and dispatcher 403 on
+  write with dispatcher read 200, branding update persists
+  (bad hex and short hex 422), custom domain recorded
+  (invalid hostname 422, duplicate across orgs 422, app
+  host 422, clearing works, resolve case-insensitive and
+  trailing-dot 200, unclaimed host 404, resolve 404 after
+  clear), logo upload 200 with a real PNG (public stream
+  200 image/png with the PNG signature round-tripped, bad
+  mime 422, oversize 422, delete 200, public 404 after
+  delete), templates (empty list, create 201, duplicate key
+  422, unknown key 422, get, update, preview renders listed
+  placeholders only with {{unknown}} left untouched,
+  send-test mailed_via log with the "mail log" note,
+  cross-tenant 404, delete), partner override create 201
+  and the carrier-side override attempt 422, agency carrier
+  branding (no grant 403, view grant read 200 / write 403,
+  manage grant write 200 landing on the carrier's own row,
+  unlinked carrier 404), branded portal (driver link for
+  the carrier carries display name, colors, tagline, and
+  logo URL), audit rows for the branding update and the
+  template create. CLI check: the branding migration is
+  present in `migrate:status`. Route diff: OpenAPI matches
+  `route:list --json` exactly on both surfaces (internal
+  355/355, public 9/9).
+- Verification findings, four real defects found by the
+  tests and fixed in this build:
+  (1) Three WhiteLabelTest tests called `setupOrg()` twice
+  and then acted as the wrong org's owner, so the tenant
+  middleware returned 404 — the tests now switch back to
+  the right user with `actAs()` before acting as the first
+  org; (2) the carrier-side partner-override attempt in the
+  test expected 422 but got 402, because the plan gate runs
+  before the link check and the carrier was on Starter —
+  the test now puts the carrier on the Agency plan so the
+  422 scoping branch is what fires; (3) the frontend
+  `previewEmailTemplate` client used GET while the route is
+  POST — fixed to POST with an empty body, and the lib test
+  now pins the POST; (4) the smoke PNG fixture (bare PNG
+  signature + zeros) is not a real PNG to libmagic — finfo
+  calls it application/octet-stream, so Laravel's `mimes`
+  rule rejected the live upload with 422 — the fixture is
+  now a real minimal 1x1 PNG (signature + IHDR chunk),
+  used in both the smoke script and the backend test, and
+  the live upload passes. Two earlier failures were
+  environment, not code: `UploadedFile::fake()->image()`
+  needs the GD extension the standalone PHP lacks, so the
+  test now uses `createWithContent()` with the real PNG
+  bytes (the same convention the evidence tests use). One
+  count to note: the backend suite summary shows "34
+  passed" because Pest counts only tests without the
+  pre-existing phpdotenv missing-.env warning; the real
+  count is 822 test methods, 0 failures.
+- Honest limits (v2.1.1-specific, also in
+  docs/WHITE-LABEL.md): a custom domain is recorded and
+  matched in-app only — no DNS or TLS is provisioned, no
+  live DNS check runs, and a recorded domain proves nothing
+  about the domain pointing at the app; logos are stored
+  locally only with no malware scanning; email templates are
+  stored, validated, and previewable, and there is no real
+  mailer — a send-test writes to the mail log and delivers
+  nothing; billing still runs on the mock provider; no
+  submission channel (the app never sends a claim package
+  to a broker); Sanctum tokens never expire and the token
+  lives in localStorage, same as before; no carrier
+  deletion, no pen test; Docker builds, live Postgres, live
+  Redis, S3, real mailer, and browser E2E remain
+  unverified. Pre-existing finding noticed during this
+  build and fixed by the parent run during verification:
+  AppShell showed "ClaimTrail v1.5.1" in its header and
+  footer (and MarketingLayout in its footer) while the app
+  is v2.1.1 — all three display strings bumped to v2.1.1;
+  no test references the string, and the frontend suite
+  below re-ran green after the fix. The remaining
+  "v1.5.1"/"v1.3.1" mentions are historical doc comments
+  and "last reviewed" notes, correctly left alone.
 
 ### 2026-11-28 — v2.1.0 Agency Management built and verified (Phase 7 starts)
 
@@ -304,14 +495,9 @@ Aqib chose Phase 0 validation next; work starts with v0.1.0 on the
   carrier deletion, no pen test; Docker builds, live
   Postgres, live Redis, S3, real mailer, and browser E2E
   remain unverified.
-- Push status: **READY TO PUSH, not pushed — awaiting Aqib's
-  yes.** No git push, no tag, no `.github/workflows` files
-  (per the push rule). Delta manifest:
-  `~/workspace/claimtrail-v210-paths.txt` +
-  `~/workspace/claimtrail-v210-paths-manifest.json` — 33 files
-  (17 changed + 16 new), 1,286,804 bytes vs remote head
-  `8063bc8c`, recomputed by the parent run after the final
-  checkpoint edit, so the manifest is current.
+- Push status: **PUSHED 2026-11-28 ~18:07 PKT, head `8108e77a`** (33
+  files, read-back verified: all 33 blob SHAs match the new head via
+  the raw.githubusercontent.com fallback).
 
 ### 2026-11-28 — v2.0.3 Enterprise Readiness built and verified (Phase 6 COMPLETE)
 

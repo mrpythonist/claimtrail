@@ -5,10 +5,12 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/lib/auth";
 import { apiFetch } from "@/lib/api";
+import { BrandingTheme } from "@/components/layout/BrandingTheme";
 import {
   canManageAgency,
   canManageApiKeys,
   canManageBilling,
+  canManageBranding,
   canManageCustomization,
   canManageDocumentProcessing,
   canManageEnterprise,
@@ -48,6 +50,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Developers", href: "/developers", section: "Workspace", visibleFor: canManageApiKeys },
   { label: "Enterprise", href: "/enterprise", section: "Workspace", visibleFor: canManageEnterprise },
   { label: "Agency", href: "/agency", section: "Workspace", visibleFor: canManageAgency },
+  { label: "White Label", href: "/branding", section: "Workspace", visibleFor: canManageBranding },
   { label: "Support", href: "/support", section: "Workspace" },
   { label: "Reports", href: "/reports", section: "Insights", visibleFor: canViewReports },
   { label: "Analytics", href: "/analytics", section: "Insights", visibleFor: canViewAnalytics },
@@ -295,6 +298,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen bg-slate-50">
+      <BrandingTheme />
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 hidden w-64 bg-brand-950 md:block">
         <SidebarContent unreadCount={unreadCount} showOnboarding={showOnboarding} />
@@ -338,7 +342,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             Menu
           </button>
           <p className="hidden text-sm text-slate-500 md:block">
-            ClaimTrail v1.5.1
+            ClaimTrail v2.1.1
           </p>
 
           <div className="relative" ref={menuRef}>
@@ -391,7 +395,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </main>
 
         <footer className="border-t border-slate-200 px-4 py-4 text-center text-xs text-slate-500 sm:px-6">
-          ClaimTrail v1.5.1. Claim amounts shown anywhere in the product are
+          ClaimTrail v2.1.1. Claim amounts shown anywhere in the product are
           potential amounts, never a guarantee of recovery.
         </footer>
       </div>

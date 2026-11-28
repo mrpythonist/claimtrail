@@ -130,6 +130,33 @@ function DriverEvidenceContent() {
             : "Evidence submission"
       }
     >
+      {page.branding && (
+        <div
+          className="mb-4 rounded-md border p-4"
+          style={{
+            backgroundColor: page.branding.background_color,
+            borderColor: page.branding.primary_color,
+          }}
+        >
+          {page.branding.logo_url && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={page.branding.logo_url}
+              alt={`${page.branding.display_name} logo`}
+              className="mb-2 max-h-16 max-w-xs rounded bg-white p-1"
+            />
+          )}
+          <p
+            className="text-base font-semibold"
+            style={{ color: page.branding.primary_color }}
+          >
+            {page.branding.display_name}
+          </p>
+          {page.branding.tagline && (
+            <p className="mt-1 text-sm text-slate-600">{page.branding.tagline}</p>
+          )}
+        </div>
+      )}
       <p className="text-sm text-slate-600">
         This link expires {page.expires_at} and can be used {page.uses_left} more
         {page.uses_left === 1 ? " time" : " times"}. It opens only this shipment or
@@ -176,7 +203,16 @@ function DriverEvidenceContent() {
           placeholder="Anything the dispatcher should know"
         />
         {error ? <Alert tone="error">{error}</Alert> : null}
-        <Button onClick={submit} disabled={submitting || !file} className="w-full">
+        <Button
+          onClick={submit}
+          disabled={submitting || !file}
+          className="w-full"
+          style={
+            page.branding
+              ? { backgroundColor: page.branding.accent_color }
+              : undefined
+          }
+        >
           {submitting ? "Submitting…" : "Submit evidence"}
         </Button>
       </div>

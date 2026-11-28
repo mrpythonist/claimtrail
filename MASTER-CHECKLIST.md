@@ -675,13 +675,13 @@ Goal: Build a complete, production-ready, profitable B2B SaaS platform.
 
 ### v2.1.1 — White Label
 
-- [ ] Custom branding.
-- [ ] Custom logos.
-- [ ] Custom colors.
-- [ ] Custom domains.
-- [ ] Branded customer portals.
-- [ ] Partner-specific email templates.
-- [ ] Branding permissions.
+- [x] Custom branding.
+- [x] Custom logos.
+- [x] Custom colors.
+- [x] Custom domains.
+- [x] Branded customer portals.
+- [x] Partner-specific email templates.
+- [x] Branding permissions.
 
 ### v2.1.2 — Expanded Revenue Recovery
 

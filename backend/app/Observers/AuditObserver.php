@@ -8,10 +8,12 @@ use App\Models\ClaimDeadline;
 use App\Models\CommissionRule;
 use App\Models\CustomField;
 use App\Models\DeadlineSetting;
+use App\Models\EmailTemplate;
 use App\Models\EventCategory;
 use App\Models\EvidenceFile;
 use App\Models\EvidenceTemplate;
 use App\Models\ExportTemplate;
+use App\Models\OrganizationBranding;
 use App\Models\OrganizationInvitation;
 use App\Models\OrganizationMember;
 use App\Models\PartnerLink;
@@ -107,6 +109,15 @@ class AuditObserver
         ],
         AgencyCarrierGrant::class => [
             'partner_link_id', 'user_id', 'scope',
+        ],
+        OrganizationBranding::class => [
+            'organization_id', 'display_name', 'tagline',
+            'primary_color', 'accent_color', 'background_color',
+            'custom_domain', 'logo_mime',
+        ],
+        EmailTemplate::class => [
+            'organization_id', 'partner_link_id', 'key',
+            'subject', 'active',
         ],
     ];
 

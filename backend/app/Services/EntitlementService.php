@@ -102,7 +102,7 @@ class EntitlementService
      * The resolved numeric limits for a plan key at a carrier
      * count. Agency claims and storage scale per carrier.
      *
-     * @return array{claims_per_month: int|null, members: int|null, storage_bytes: int|null, pdf_packages: bool, reports: bool, workflows: bool, document_processing: bool, public_api: bool, enterprise: bool, agency: bool}
+     * @return array{claims_per_month: int|null, members: int|null, storage_bytes: int|null, pdf_packages: bool, reports: bool, workflows: bool, document_processing: bool, public_api: bool, enterprise: bool, agency: bool, white_label: bool}
      */
     public function limitsForPlan(string $plan, int $carriers): array
     {
@@ -137,6 +137,7 @@ class EntitlementService
                 PlanCatalog::SUCCESS_FEE,
             ], true),
             'agency' => $plan === PlanCatalog::AGENCY,
+            'white_label' => $plan === PlanCatalog::AGENCY,
         ];
     }
 
@@ -565,6 +566,41 @@ class EntitlementService
             'Agency management features are not included in the '.$limits['plan_name'].' plan.'
                 .($upgrade !== null
                     ? ' Upgrade to '.$upgrade['name'].' to use them.'
+                    : ''),
+        );
+    }
+
+    /**
+     * Refuse white-label features below the Agency plan.
+     * Every other plan is refused with a 402, including Growth
+     * and Fleet: white label is the Agency tier, like agency
+     * management. Reading branding stays available on every
+     * plan (an organization that downgrades keeps its stored
+     * branding readable, it just cannot change it), so only
+     * writes call this gate.
+     *
+     * @throws EntitlementExceededException
+     */
+    public function authorizeWhiteLabel(Organization $organization): void
+    {
+        $limits = $this->limits($organization);
+
+        if ($limits['white_label']) {
+            return;
+        }
+
+        $upgrade = $this->nextPlanFor('white_label', $organization);
+
+        throw new EntitlementExceededException(
+            'white_label',
+            null,
+            0,
+            $limits['plan'],
+            $upgrade['key'] ?? null,
+            $upgrade['name'] ?? null,
+            'White-label branding is not included in the '.$limits['plan_name'].' plan.'
+                .($upgrade !== null
+                    ? ' Upgrade to '.$upgrade['name'].' to use it.'
                     : ''),
         );
     }

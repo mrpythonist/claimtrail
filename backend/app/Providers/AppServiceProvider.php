@@ -12,11 +12,13 @@ use App\Models\CommissionRule;
 use App\Models\CustomField;
 use App\Models\DeadlineSetting;
 use App\Models\DocumentExtraction;
+use App\Models\EmailTemplate;
 use App\Models\EventCategory;
 use App\Models\EvidenceFile;
 use App\Models\EvidenceTemplate;
 use App\Models\ExportTemplate;
 use App\Models\Organization;
+use App\Models\OrganizationBranding;
 use App\Models\OrganizationInvitation;
 use App\Models\OrganizationMember;
 use App\Models\PartnerLink;
@@ -112,6 +114,12 @@ class AppServiceProvider extends ServiceProvider
         CommissionRule::observe(AuditObserver::class);
         ReferralCode::observe(AuditObserver::class);
         AgencyCarrierGrant::observe(AuditObserver::class);
+
+        // White label (v2.1.1): branding rows and email
+        // templates are audited like the other settings
+        // records, because they decide what a customer sees.
+        OrganizationBranding::observe(AuditObserver::class);
+        EmailTemplate::observe(AuditObserver::class);
 
         // Webhook events (v2.0.2): the observer fires the
         // claim, payment, document, and workflow-run events

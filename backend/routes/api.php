@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BackupController;
 use App\Http\Controllers\Api\V1\BillingController;
 use App\Http\Controllers\Api\V1\BillingWebhookController;
+use App\Http\Controllers\Api\V1\BrandingController;
 use App\Http\Controllers\Api\V1\CarrierController;
 use App\Http\Controllers\Api\V1\ClaimController;
 use App\Http\Controllers\Api\V1\ClaimDeadlineController;
@@ -669,6 +670,31 @@ Route::prefix('v1')->middleware('correlation')->group(function () {
             Route::put('/agency/commission-rules/{commissionRule}', [AgencyController::class, 'updateRule']);
             Route::delete('/agency/commission-rules/{commissionRule}', [AgencyController::class, 'destroyRule']);
             Route::get('/agency/commissions', [AgencyController::class, 'commissions']);
+
+            // Agency carrier branding (v2.1.1): an agency with
+            // the manage scope on a carrier sets that carrier's
+            // branding. Logo upload stays with the carrier
+            // organization itself.
+            Route::get('/agency/carriers/{carrierOrganizationId}/branding', [AgencyController::class, 'showCarrierBranding']);
+            Route::put('/agency/carriers/{carrierOrganizationId}/branding', [AgencyController::class, 'updateCarrierBranding']);
+
+            // White label (v2.1.1): custom branding, logos,
+            // colors, custom domains, and partner-specific
+            // email templates. Reads are open to every member
+            // on every plan; writes need manage-branding
+            // (owner, admin, operations manager) and the Agency
+            // plan: every other plan is refused with a 402.
+            Route::get('/branding', [BrandingController::class, 'show']);
+            Route::put('/branding', [BrandingController::class, 'update']);
+            Route::post('/branding/logo', [BrandingController::class, 'uploadLogo']);
+            Route::delete('/branding/logo', [BrandingController::class, 'deleteLogo']);
+            Route::get('/branding/email-templates', [BrandingController::class, 'listTemplates']);
+            Route::post('/branding/email-templates', [BrandingController::class, 'storeTemplate']);
+            Route::get('/branding/email-templates/{emailTemplate}', [BrandingController::class, 'showTemplate']);
+            Route::put('/branding/email-templates/{emailTemplate}', [BrandingController::class, 'updateTemplate']);
+            Route::delete('/branding/email-templates/{emailTemplate}', [BrandingController::class, 'destroyTemplate']);
+            Route::post('/branding/email-templates/{emailTemplate}/preview', [BrandingController::class, 'previewTemplate']);
+            Route::post('/branding/email-templates/{emailTemplate}/send-test', [BrandingController::class, 'sendTestTemplate']);
         });
     });
 
@@ -697,6 +723,18 @@ Route::prefix('v1')->middleware('correlation')->group(function () {
         ->middleware('throttle:30,1,driver-evidence');
     Route::post('/driver-evidence/{token}/submit', [DriverEvidenceSubmissionController::class, 'submit'])
         ->middleware('throttle:10,1,driver-evidence-submit');
+
+    // White-label public surface (v2.1.1): the logo stream and
+    // the custom-domain resolver. Both are public because a
+    // branded customer portal needs them without an account;
+    // they reveal only public branding (display name, colors,
+    // logo) or a 404. Tight rate limits with their own
+    // prefixes, so a logo fetch cannot share a bucket with
+    // the marketing endpoints.
+    Route::get('/branding/logo/{organization}', [BrandingController::class, 'logo'])
+        ->middleware('throttle:60,1,branding-logo');
+    Route::get('/branding/resolve', [BrandingController::class, 'resolve'])
+        ->middleware('throttle:60,1,branding-resolve');
 });
 
 // Public REST API (v2.0.2): a separate surface from the

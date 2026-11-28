@@ -193,6 +193,16 @@ enum Permission: string
     // with a 402.
     case ManageAgency = 'manage-agency';
 
+    // White label (enforced from v2.1.1): custom branding,
+    // logos, colors, custom domains, branded customer portals,
+    // partner-specific email templates, and branding
+    // permissions. Owner, admin, and operations manager.
+    // Agency partners scoped to a carrier may set that
+    // carrier's branding through the agency surface. White
+    // label needs the Agency plan: every other plan is refused
+    // with a 402.
+    case ManageBranding = 'manage-branding';
+
     /**
      * Every permission value, for validation and documentation.
      *

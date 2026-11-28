@@ -3,6 +3,90 @@
 All notable changes to ClaimTrail are documented here. The format follows
 Keep a Changelog, and the project follows semantic versioning.
 
+## [2.1.1] - 2026-11-28
+
+Phase 7, Partner Ecosystem (the second version of Phase 7):
+white label. Per-organization branding (display name,
+tagline, logo, colors, custom domain), partner-specific
+email template overrides, branded customer portals, and
+branding permissions. White-label writes need the
+`manage-branding` permission (owner, admin, operations
+manager) and the Agency plan ($149/month base plus $12 per
+extra carrier); plans below Agency are refused with 402,
+and reads are open to every member on every plan. Honest
+limits, stated everywhere: a custom domain is recorded and
+matched in-app only — no DNS or TLS is provisioned and no
+live DNS check runs; logos are stored locally only, with no
+malware scanning; email templates are stored, validated,
+and previewable, and there is no real mailer, so a
+send-test writes to the mail log and delivers nothing;
+billing still runs on the mock provider; there is still no
+submission channel, so the app never sends a claim package
+to a broker. App version bumped to 2.1.1; OpenAPI at 268
+paths (259 + 9 new paths, 355 operations) for the internal
+surface; the public spec is unchanged at 8 paths, 9
+operations. Verified: 822 backend tests / 4,856
+assertions, 0 failures; 517 frontend tests in 69 files, 0
+failures; build passes (82/82 pages); live smoke 66/66
+steps plus 1 CLI check on a fresh SQLite DB.
+
+### Added
+
+- White-label branding (`App\\Services\\BrandingService`,
+  `App\\Http\\Controllers\\Api\\V1\\BrandingController`,
+  `backend/config/branding.php`): per-organization branding
+  (`organization_brandings`, one-to-one on
+  `organization_id`) with display name (falls back to the
+  organization name), tagline, primary/accent/background
+  colors (six-digit hex, defaults #245583 / #d97706 /
+  #ffffff), and a custom domain (valid hostname, unique
+  across organizations, never the app's own host;
+  `custom_domain_status` is "recorded" when set, null
+  otherwise). The domain is recorded and matched in-app
+  only: no DNS or TLS is provisioned and no live DNS check
+  runs, and the API and docs say so wherever the domain
+  appears. Logo upload (PNG, JPEG, WebP, SVG, max 2 MB)
+  stored in local private storage
+  (`branding/logos/{organization}/{uuid}.{ext}`), replacing
+  the previous logo; the public logo route streams the file
+  or 404s. The domain resolve route returns the branding of
+  the organization that recorded the hostname, or 404.
+- Partner-specific email templates (`email_templates`):
+  overrides for the built-in keys `claim_submitted`,
+  `payment_received`, and `driver_evidence_request`, one per
+  key per scope (organization default, or a per-partner
+  override for one partner link that wins over the default
+  for that link). Preview renders with fixed sample data,
+  replacing only the placeholders the key allows and leaving
+  unknown placeholders untouched; the send-test renders the
+  same way and sends through the configured mailer, which
+  with the default log mailer writes to the mail log and
+  delivers nothing — the response says so plainly
+  (`mailed_via: "log"`).
+- Branded customer portals: the driver evidence page
+  carries the owning organization's public branding
+  (display name, tagline, logo, colors), and the frontend
+  renders a branded banner plus an accent-colored submit
+  button.
+- Branding permissions: `manage-branding` (owner, admin,
+  operations manager) plus agency carrier branding
+  (`GET`/`PUT /agency/carriers/{carrierOrganizationId}/branding`),
+  where the read needs a view grant and the write a manage
+  grant on the link, the white-label plan gate runs on the
+  agency organization, and logo upload stays with the
+  carrier organization itself. Branding and template
+  changes are audited (`organization_branding.updated`,
+  `email_template.created` / `.updated` / `.deleted`).
+- Frontend: `/branding` page (Branding, Logo, Email
+  Templates, and Carriers tabs for agencies with approved
+  carriers), `src/lib/branding.ts` (typed client),
+  `BrandingTheme` (applies the organization's colors as
+  `--ct-primary` / `--ct-accent` / `--ct-background`; the
+  brand-600 token reads `--ct-primary` with the default navy
+  as fallback), "White Label" nav entry (Workspace section,
+  visible to branding managers), and the driver evidence
+  page branding banner.
+
 ## [2.1.0] - 2026-11-28
 
 Phase 7, Partner Ecosystem (the first version of Phase 7):

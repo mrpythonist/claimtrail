@@ -1435,6 +1435,8 @@ export interface DriverEvidencePage {
   state: DriverEvidenceLinkState;
   expires_at: string;
   uses_left: number;
+  /** The owning organization's public branding (v2.1.1), when set. */
+  branding?: PublicBranding | null;
 }
 
 /** Payment method for a ledger payment (v1.5.0). */
@@ -2551,4 +2553,80 @@ export interface AgencyCarrierClaim {
   paid_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+/* ------------------------------------------------------------------ */
+/* White label (v2.1.1)                                                  */
+/* ------------------------------------------------------------------ */
+
+/** One organization's branding from GET /branding. */
+export interface OrganizationBranding {
+  organization_id: string;
+  /** Display name with the organization name as fallback; never null. */
+  display_name: string;
+  /** The custom display name as stored, null when the org name is used. */
+  custom_display_name: string | null;
+  tagline: string | null;
+  logo_url: string | null;
+  logo_mime: string | null;
+  primary_color: string;
+  accent_color: string;
+  background_color: string;
+  custom_domain: string | null;
+  /** Always "recorded" when a domain is set, null otherwise: the domain is matched in-app only. No DNS or TLS is provisioned and no live DNS check runs. */
+  custom_domain_status: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** The public branding payload served to portal pages: no ids, no internals. */
+export interface PublicBranding {
+  display_name: string;
+  tagline: string | null;
+  logo_url: string | null;
+  primary_color: string;
+  accent_color: string;
+  background_color: string;
+}
+
+/** Email template keys the backend ships built-in defaults for. */
+export type EmailTemplateKey =
+  | "claim_submitted"
+  | "payment_received"
+  | "driver_evidence_request";
+
+/** One email template from the branding surface. */
+export interface EmailTemplate {
+  id: string;
+  organization_id: string;
+  partner_link_id: string | null;
+  key: EmailTemplateKey;
+  label: string;
+  subject: string;
+  body: string;
+  active: boolean;
+  /** Placeholders this template may use; anything else is left untouched when rendering. */
+  placeholders: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+/** A rendered template preview: the subject and body with listed placeholders replaced from sample data. */
+export interface EmailTemplatePreview {
+  subject: string;
+  body: string;
+}
+
+/** The result of a template send-test. Nothing is delivered when mailed_via is "log". */
+export interface EmailTemplateSendTest {
+  subject: string;
+  body: string;
+  mailed_via: string;
+}
+
+/** A custom domain resolved in-app to its owning organization. */
+export interface ResolvedCustomDomain {
+  host: string;
+  organization_id: string;
+  organization_name: string;
 }

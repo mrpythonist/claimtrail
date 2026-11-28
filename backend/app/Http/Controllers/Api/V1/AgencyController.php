@@ -13,6 +13,7 @@ use App\Models\ReferralCode;
 use App\Models\User;
 use App\Permission;
 use App\Services\AgencyService;
+use App\Services\BrandingService;
 use App\Services\EntitlementService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -39,6 +40,7 @@ class AgencyController extends Controller
 {
     public function __construct(
         protected AgencyService $agency,
+        protected BrandingService $branding,
         protected EntitlementService $entitlements,
     ) {}
 
@@ -568,6 +570,65 @@ class AgencyController extends Controller
         $this->agency->deleteGrant($grant);
 
         return response()->json(['message' => 'Grant removed.']);
+    }
+
+    // -- Carrier branding (white label, v2.1.1) ---------------------------
+
+    /**
+     * A linked carrier's branding, as the agency sees it.
+     * The agency needs the view scope on the carrier; the
+     * manage scope is only needed to change it. The
+     * white-label gate runs on the agency organization, which
+     * pays for the feature; the carrier's own plan does not
+     * matter here.
+     */
+    public function showCarrierBranding(Request $request, string $carrierOrganizationId): JsonResponse
+    {
+        $organization = $this->organization($request);
+        $this->authorizeAgency($organization);
+
+        $link = $this->agency->linkForCarrier($organization, $carrierOrganizationId);
+        $this->agency->assertCarrierAccess($organization, $request->user(), $link, AgencyCarrierGrant::SCOPE_VIEW);
+
+        $carrier = $link->carrierOrganization;
+
+        return response()->json([
+            'data' => $this->branding->presentBranding(
+                $this->branding->brandingFor($carrier),
+                $carrier,
+            ),
+        ]);
+    }
+
+    /**
+     * Set a linked carrier's branding: display name, tagline,
+     * colors, or custom domain. Logo upload stays with the
+     * carrier organization itself: an agency cannot upload a
+     * file into a carrier's storage.
+     */
+    public function updateCarrierBranding(Request $request, string $carrierOrganizationId): JsonResponse
+    {
+        $organization = $this->organization($request);
+        $this->authorizeAgency($organization);
+
+        $link = $this->agency->linkForCarrier($organization, $carrierOrganizationId);
+        $this->agency->assertCarrierAccess($organization, $request->user(), $link, AgencyCarrierGrant::SCOPE_MANAGE);
+
+        $validated = $request->validate([
+            'display_name' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'tagline' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'primary_color' => ['sometimes', 'nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'accent_color' => ['sometimes', 'nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'background_color' => ['sometimes', 'nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'custom_domain' => ['sometimes', 'nullable', 'string', 'max:253'],
+        ]);
+
+        $carrier = $link->carrierOrganization;
+        $branding = $this->branding->updateBranding($carrier, $validated);
+
+        return response()->json([
+            'data' => $this->branding->presentBranding($branding, $carrier),
+        ]);
     }
 
     // -- Helpers -----------------------------------------------------------

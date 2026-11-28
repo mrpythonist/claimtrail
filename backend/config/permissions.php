@@ -79,6 +79,7 @@ return [
         Permission::ManageIntegrations->value,
         Permission::ManageEnterprise->value,
         Permission::ManageAgency->value,
+        Permission::ManageBranding->value,
     ],
 
     OrganizationRole::OperationsManager->value => [
@@ -124,6 +125,7 @@ return [
         Permission::ManageIntegrations->value,
         Permission::ManageEnterprise->value,
         Permission::ManageAgency->value,
+        Permission::ManageBranding->value,
     ],
 
     OrganizationRole::Dispatcher->value => [

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: ClaimTrail API
-  version: 2.1.0
+  version: 2.1.1
   description: >
     Multi-tenant transportation revenue recovery API. Milestones 1, 2,
     3, and 4 cover authentication, organizations, members, invitations,
@@ -90,6 +90,17 @@ info:
     assignment). Agency features need the Agency plan.
     Commission is a recorded figure only: nothing pays a
     partner out.
+    Version 2.1.1 adds white label: per-organization branding
+    (display name, tagline, logo, colors, custom domain),
+    partner-specific email template overrides, branded
+    customer portals, and branding permissions. White-label
+    writes need the Agency plan; reads are open to every
+    member on every plan. A custom domain is recorded and
+    matched in-app only: no DNS or TLS is provisioned and no
+    live DNS check runs. Logos are stored locally only, with
+    no malware scanning. Email templates are stored,
+    validated, and previewable; there is no real mailer, so a
+    send-test writes to the mail log and delivers nothing.
 servers:
   - url: http://localhost:8000/api/v1
     description: Local development
@@ -133,6 +144,7 @@ tags:
   - name: Accounting
   - name: Enterprise
   - name: Agency
+  - name: WhiteLabel
 paths:
   /auth/register:
     post:
@@ -10409,6 +10421,468 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
+  /branding:
+    get:
+      tags: [WhiteLabel]
+      summary: Get the organization's branding (any member, any plan)
+      description: >-
+        The organization's branding settings, with defaults when
+        nothing was ever saved. Reads are open to every member on
+        every plan; the display name falls back to the organization
+        name. custom_domain_status is "recorded" when a domain is
+        set, null otherwise: the domain is matched in-app only, no
+        DNS or TLS is provisioned and no live DNS check runs.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+      responses:
+        "200":
+          description: Organization branding
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/OrganizationBranding"
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [WhiteLabel]
+      summary: Update the organization's branding (requires manage-branding, Agency plan)
+      description: >-
+        Display name, tagline, colors, and custom domain. Colors
+        must be six-digit hex values. The custom domain must be a
+        valid hostname, unique across organizations, and never the
+        app's own host; it is recorded only, never verified against
+        DNS. Requires manage-branding; plans below Agency refused
+        with 402.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                display_name: { type: string, maxLength: 255, nullable: true }
+                tagline: { type: string, maxLength: 500, nullable: true }
+                primary_color: { type: string, pattern: "^#[0-9a-fA-F]{6}$", nullable: true }
+                accent_color: { type: string, pattern: "^#[0-9a-fA-F]{6}$", nullable: true }
+                background_color: { type: string, pattern: "^#[0-9a-fA-F]{6}$", nullable: true }
+                custom_domain: { type: string, maxLength: 253, nullable: true }
+      responses:
+        "200":
+          description: Updated organization branding
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/OrganizationBranding"
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /branding/logo:
+    post:
+      tags: [WhiteLabel]
+      summary: Upload the organization's logo (requires manage-branding, Agency plan)
+      description: >-
+        PNG, JPEG, WebP, or SVG, max 2 MB. Stored locally only, in
+        private storage, and served through the public logo route.
+        Uploading replaces the previous logo. Logos are not
+        malware-scanned. Requires manage-branding; plans below
+        Agency refused with 402.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        "200":
+          description: Organization branding with the new logo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/OrganizationBranding"
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    delete:
+      tags: [WhiteLabel]
+      summary: Remove the organization's logo (requires manage-branding, Agency plan)
+      description: >-
+        Deletes the stored logo file and clears the logo fields.
+        Requires manage-branding; plans below Agency refused with
+        402.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+      responses:
+        "200":
+          description: Organization branding without a logo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/OrganizationBranding"
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /branding/logo/{organization}:
+    get:
+      tags: [WhiteLabel]
+      summary: Stream an organization's public logo (public)
+      description: >-
+        No Sanctum token. Streams the stored logo with its mime
+        type, or 404 when the organization has no logo. Only the
+        logo is exposed: nothing else about the organization
+        leaks through this route. Rate-limited.
+      security: []
+      parameters:
+        - name: organization
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Logo file
+          content:
+            image/*:
+              schema: { type: string, format: binary }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /branding/resolve:
+    get:
+      tags: [WhiteLabel]
+      summary: Resolve a custom domain to its organization (public)
+      description: >-
+        No Sanctum token. Returns the branding of the organization
+        that recorded the hostname, or 404 when no organization
+        recorded it. Matching is in-app only: a recorded domain
+        proves nothing about DNS pointing at the app.
+        Rate-limited.
+      security: []
+      parameters:
+        - name: host
+          in: query
+          required: true
+          schema: { type: string, maxLength: 253 }
+      responses:
+        "200":
+          description: Branding for the recorded domain
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ResolvedCustomDomain"
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /branding/email-templates:
+    get:
+      tags: [WhiteLabel]
+      summary: List the organization's email templates (any member, any plan)
+      description: >-
+        Email template overrides for the organization, newest
+        first, including partner-specific overrides. Reads are
+        open to every member on every plan.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+      responses:
+        "200":
+          description: Email templates
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/EmailTemplate"
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [WhiteLabel]
+      summary: Create an email template (requires manage-branding, Agency plan)
+      description: >-
+        Subject and body with placeholders. The key must be one of
+        the built-in template keys, and only one active template
+        per key per scope may exist: a duplicate key for the same
+        organization (or the same partner link) is refused with
+        422. A partner_link_id makes the template a per-partner
+        override that wins over the organization default for that
+        partner's link; the link must belong to this organization.
+        Requires manage-branding; plans below Agency refused with
+        402.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key, subject, body]
+              properties:
+                key:
+                  $ref: "#/components/schemas/EmailTemplateKey"
+                subject: { type: string, maxLength: 255 }
+                body: { type: string }
+                partner_link_id: { type: string, format: uuid, nullable: true }
+                active: { type: boolean, default: true }
+      responses:
+        "201":
+          description: Created email template
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/EmailTemplate"
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /branding/email-templates/{emailTemplate}:
+    get:
+      tags: [WhiteLabel]
+      summary: Get one email template (any member, any plan)
+      description: >-
+        Reads are open to every member on every plan. A template
+        belonging to another organization returns 404.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: emailTemplate
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Email template
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/EmailTemplate"
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [WhiteLabel]
+      summary: Update an email template (requires manage-branding, Agency plan)
+      description: >-
+        Subject, body, and active flag. The key and partner scope
+        cannot change after creation. Requires manage-branding;
+        plans below Agency refused with 402.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: emailTemplate
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                subject: { type: string, maxLength: 255 }
+                body: { type: string }
+                active: { type: boolean }
+      responses:
+        "200":
+          description: Updated email template
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/EmailTemplate"
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    delete:
+      tags: [WhiteLabel]
+      summary: Delete an email template (requires manage-branding, Agency plan)
+      description: >-
+        Removes the override; the built-in default for the key
+        applies again. Requires manage-branding; plans below
+        Agency refused with 402.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: emailTemplate
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Template deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /branding/email-templates/{emailTemplate}/preview:
+    post:
+      tags: [WhiteLabel]
+      summary: Render a template preview (requires manage-branding, Agency plan)
+      description: >-
+        Renders the subject and body with sample data, replacing
+        only the placeholders the template key allows; unknown
+        placeholders are left untouched. Nothing is sent.
+        Requires manage-branding; plans below Agency refused with
+        402.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: emailTemplate
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Rendered template preview
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/EmailTemplatePreview"
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /branding/email-templates/{emailTemplate}/send-test:
+    post:
+      tags: [WhiteLabel]
+      summary: Send a test email for a template (requires manage-branding, Agency plan)
+      description: >-
+        Renders the template with sample data and sends it to the
+        given address through the configured mailer. There is no
+        real mailer: with the default log mailer the message is
+        written to the mail log and nothing is delivered, and the
+        response says so plainly. Requires manage-branding; plans
+        below Agency refused with 402.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: emailTemplate
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email, maxLength: 255 }
+      responses:
+        "200":
+          description: Rendered test email and how it was handled
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/EmailTemplateSendTest"
+                  message: { type: string }
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /agency/carriers/{carrierOrganizationId}/branding:
+    get:
+      tags: [WhiteLabel]
+      summary: Get a linked carrier's branding (requires a view grant on the link)
+      description: >-
+        The branding of a carrier the agency manages, through an
+        approved partner link. The caller needs a view grant (or
+        manage grant) on that link; an unlinked carrier returns
+        404. The white-label gate runs on the agency
+        organization: plans below Agency refused with 402.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: carrierOrganizationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Carrier branding
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/OrganizationBranding"
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [WhiteLabel]
+      summary: Update a linked carrier's branding (requires a manage grant on the link)
+      description: >-
+        Same fields as the organization's own branding update.
+        The caller needs a manage grant on the link; a view-only
+        grant may read but not write. Logo upload stays with the
+        carrier organization itself. The white-label gate runs on
+        the agency organization: plans below Agency refused with
+        402.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: carrierOrganizationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                display_name: { type: string, maxLength: 255, nullable: true }
+                tagline: { type: string, maxLength: 500, nullable: true }
+                primary_color: { type: string, pattern: "^#[0-9a-fA-F]{6}$", nullable: true }
+                accent_color: { type: string, pattern: "^#[0-9a-fA-F]{6}$", nullable: true }
+                background_color: { type: string, pattern: "^#[0-9a-fA-F]{6}$", nullable: true }
+                custom_domain: { type: string, maxLength: 253, nullable: true }
+      responses:
+        "200":
+          description: Updated carrier branding
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/OrganizationBranding"
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
 components:
   securitySchemes:
     bearerAuth:
@@ -13498,5 +13972,107 @@ components:
         recovered_amount: { type: string, description: Decimal string }
         submitted_at: { type: string, format: date-time, nullable: true }
         paid_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    OrganizationBranding:
+      type: object
+      description: >-
+        One organization's white-label branding. Display name
+        falls back to the organization name; colors default to
+        the app defaults. custom_domain_status is "recorded"
+        when a domain is set: the domain is matched in-app only,
+        no DNS or TLS is provisioned and no live DNS check runs.
+      properties:
+        organization_id: { type: string, format: uuid }
+        display_name: { type: string }
+        custom_display_name: { type: string, nullable: true }
+        tagline: { type: string, nullable: true }
+        logo_url: { type: string, nullable: true }
+        logo_mime: { type: string, nullable: true }
+        primary_color: { type: string, example: "#245583" }
+        accent_color: { type: string, example: "#d97706" }
+        background_color: { type: string, example: "#ffffff" }
+        custom_domain: { type: string, nullable: true }
+        custom_domain_status: { type: string, nullable: true, enum: [recorded] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    PublicBranding:
+      type: object
+      description: >-
+        The public branding payload served to customer-facing
+        portal pages: display name, tagline, logo, and colors.
+        No ids, no internals.
+      properties:
+        display_name: { type: string }
+        tagline: { type: string, nullable: true }
+        logo_url: { type: string, nullable: true }
+        primary_color: { type: string, example: "#245583" }
+        accent_color: { type: string, example: "#d97706" }
+        background_color: { type: string, example: "#ffffff" }
+    EmailTemplateKey:
+      type: string
+      enum: [claim_submitted, payment_received, driver_evidence_request]
+    EmailTemplate:
+      type: object
+      description: >-
+        An email template override. One per key per scope: the
+        organization default, or a per-partner override for one
+        partner link that wins over the default for that link.
+        When no override exists the built-in default for the key
+        applies. Placeholders lists what the template may use;
+        anything else is left untouched when rendering.
+      properties:
+        id: { type: string, format: uuid }
+        organization_id: { type: string, format: uuid }
+        partner_link_id: { type: string, format: uuid, nullable: true }
+        key:
+          $ref: "#/components/schemas/EmailTemplateKey"
+        label: { type: string }
+        subject: { type: string }
+        body: { type: string }
+        active: { type: boolean }
+        placeholders:
+          type: array
+          items: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    EmailTemplatePreview:
+      type: object
+      description: >-
+        A template rendered with sample data. Only the
+        placeholders the template key allows are replaced.
+      properties:
+        subject: { type: string }
+        body: { type: string }
+    EmailTemplateSendTest:
+      type: object
+      description: >-
+        A template rendered with sample data and how the test
+        send was handled. There is no real mailer: with the
+        default log mailer the message is written to the mail
+        log and nothing is delivered.
+      properties:
+        subject: { type: string }
+        body: { type: string }
+        mailed_via: { type: string, example: "log" }
+    ResolvedCustomDomain:
+      type: object
+      description: >-
+        The branding of the organization that recorded a custom
+        domain, plus the organization name. A recorded domain
+        proves nothing about DNS pointing at the app.
+      properties:
+        organization_id: { type: string, format: uuid }
+        organization_name: { type: string }
+        display_name: { type: string }
+        custom_display_name: { type: string, nullable: true }
+        tagline: { type: string, nullable: true }
+        logo_url: { type: string, nullable: true }
+        logo_mime: { type: string, nullable: true }
+        primary_color: { type: string, example: "#245583" }
+        accent_color: { type: string, example: "#d97706" }
+        background_color: { type: string, example: "#ffffff" }
+        custom_domain: { type: string, nullable: true }
+        custom_domain_status: { type: string, nullable: true, enum: [recorded] }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }

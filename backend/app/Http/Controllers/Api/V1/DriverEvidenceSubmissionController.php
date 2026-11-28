@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\EvidenceDocumentCategory;
 use App\Http\Controllers\Controller;
+use App\Services\BrandingService;
 use App\Services\CommunicationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -24,13 +25,17 @@ class DriverEvidenceSubmissionController extends Controller
 {
     public function __construct(
         protected CommunicationService $comms,
+        protected BrandingService $branding,
     ) {}
 
     /**
      * What a driver link covers, for the submission page.
      * A link that cannot accept a submission answers 404,
      * the same as a link that does not exist: the token
-     * alone must not reveal whether a link is real.
+     * alone must not reveal whether a link is real. The
+     * payload carries the owning organization's branding
+     * (display name, colors, logo) so the page renders in
+     * the organization's own look.
      */
     public function show(Request $request, string $token): JsonResponse
     {
@@ -40,8 +45,13 @@ class DriverEvidenceSubmissionController extends Controller
             return response()->json(['message' => 'This submission link is invalid, expired, revoked, or already used.'], 404);
         }
 
+        $loaded = $link->load(['shipment', 'claim']);
+
         return response()->json([
-            'data' => $this->comms->publicLinkPayload($link->load(['shipment', 'claim'])),
+            'data' => array_merge(
+                $this->comms->publicLinkPayload($loaded),
+                ['branding' => $this->branding->publicBrandingPayload($link->organization)],
+            ),
         ]);
     }
 
