@@ -3,6 +3,126 @@
 All notable changes to ClaimTrail are documented here. The format follows
 Keep a Changelog, and the project follows semantic versioning.
 
+## [2.1.3] - 2026-11-28
+
+Phase 7, Partner Ecosystem (the last version of Phase 7 —
+Phase 7 is complete with this version): the integration
+marketplace. An integration directory of built-in mock
+providers and registerable third-party types,
+third-party registration with credentials stored
+encrypted and never returned, developer onboarding with
+sandbox keys (ct_test_, read scopes only, valid only on
+the sandbox endpoints), an extension framework of six
+webhook event points, per-integration webhook
+subscriptions with delivery status, an integration
+permission matrix, and per-integration delivery
+monitoring from the webhook delivery log. Honest limits,
+stated everywhere: no live third-party provider is wired
+— every provider is mock or local, credentials are stored
+only and never verified against a live provider, and
+webhook delivery follows the existing local HMAC system;
+nothing here submits a claim package to a broker —
+"submitted" stays hand-recorded; billing still runs on
+the mock provider; there is no real mailer, no live
+DNS/TLS provisioning, and no malware scanning on
+uploads. App version bumped to 2.1.3; OpenAPI at 286
+paths (274 + 12 new paths, 376 operations) for the
+internal surface and 10 paths (8 + 2 new paths, 11
+operations) for the public surface. Verified: 867 backend
+tests / 5,152 assertions, 0 failures; 529 frontend tests
+in 70 files, 0 failures; build passes (83/83 pages); live
+smoke 57/57 steps plus 1 CLI check on a fresh SQLite DB.
+
+### Added
+
+- Integration directory (`GET /integrations/directory`):
+  built-in mock providers (mock QuickBooks, mock Xero,
+  the mock TMS providers) and registerable third-party
+  types (`custom_webhook`, `custom_accounting`,
+  `custom_tms`, `custom`), each with label, category,
+  kind, capabilities, connected state, and description.
+  Every entry reports `live_available: false`. Requires
+  `manage-integrations`.
+- Third-party integration registration (`POST
+  /integrations`, `App\\Services\\IntegrationService`):
+  a type, a display name, and credentials, validated for
+  shape only and stored encrypted — never returned, never
+  logged, never verified live. A TMS integration needs
+  client credentials; an accounting integration needs an
+  API key and a company name. When the integration
+  subscribes to events it gets a linked webhook endpoint,
+  and the signing secret is returned exactly once, in
+  `plain_text_secret`. Update changes name, status,
+  settings, events, or requested scopes, and the changes
+  follow through to the linked endpoint; delete removes
+  the endpoint but keeps issued keys. `POST
+  /integrations/{integration}/test` checks the settings
+  shape only and never contacts a live provider.
+  Migration
+  `2026_11_28_101600_create_integration_marketplace_tables.php`
+  adds the `integrations` table and the
+  `api_keys.integration_id` and
+  `webhook_endpoints.integration_id` columns.
+- Developer onboarding (`GET /integrations/onboarding`):
+  five steps, the API scopes, the sandbox scopes, the six
+  webhook events, the sandbox key prefix, the per-key rate
+  limit, and the webhook retry budget, returned as data;
+  the same material is written out in
+  `docs/DEVELOPER-API.md`.
+- Extension framework (`GET
+  /integrations/extension-points`): the six webhook events
+  an integration may subscribe to (`claim.created`,
+  `claim.updated`, `claim.paid`, `payment.recorded`,
+  `document.processed`, `workflow.run_completed`), what
+  fires each one, and what the payload carries.
+  Extensions are webhook subscriptions only: no plugin
+  runtime, no code execution, no dynamic loading.
+- Webhook subscriptions (`GET
+  /integrations/subscriptions`): standalone webhook
+  endpoints plus the subscriptions of registered
+  integrations in one list, each with its delivery status.
+- Integration permissions (`GET
+  /integrations/permissions`): the permission matrix for
+  the surface, the plan each surface needs, and the three
+  API key kinds (standard, broker, sandbox).
+- Integration monitoring (`GET /integrations/monitoring`,
+  `GET /integrations/{integration}/monitoring`, `GET
+  /integrations/{integration}/deliveries`): delivery counts
+  from the last 30 days (delivered, failed, pending,
+  total), last delivery, and last error, per integration
+  and per standalone endpoint.
+- Sandbox keys and sandbox endpoints: `POST
+  /api/v1/api-keys` accepts kind `sandbox` (`ct_test_…`,
+  read scopes only; a write scope is refused with 422),
+  and the api-key middleware refuses a sandbox key on
+  every public route except the sandbox, with 403. `GET
+  /api/public/v1/sandbox/ping` confirms the key and needs
+  no scope; `GET /api/public/v1/sandbox/sample-claim`
+  returns the fixed fixture `CT-SAMPLE-1` and needs
+  `claims:read`. Both return fixed sample data and never
+  read or write organization data; a live key may also
+  call them.
+- Integration API keys (`POST
+  /integrations/{integration}/api-key`): a live key for an
+  integration, limited to the scopes it requested, shown
+  once in `plain_text_key`; an integration with no
+  requested scopes cannot issue a key (422).
+- Audit coverage: the audit observer covers `Integration`
+  (provider, name, status, events, requested scopes), so
+  registration, updates, deletion, and key issuance are
+  audited (`integration.created`,
+  `integration.updated`, `integration.deleted`,
+  `integration.api_key_issued`).
+
+### Fixed
+
+- Renaming an integration no longer leaves the linked
+  webhook endpoint's name stale: `IntegrationService::update`
+  syncs the endpoint name on rename, so the subscription
+  list shows the current name. Found by the v2.1.3 live
+  smoke test; covered by a regression assertion in
+  `IntegrationMarketplaceTest`.
+
 ## [2.1.2] - 2026-11-28
 
 Phase 7, Partner Ecosystem (the third version of Phase 7):

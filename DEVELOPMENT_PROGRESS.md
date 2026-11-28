@@ -6,12 +6,12 @@ chat (see "Push rule" below).
 
 ## Current checkpoint
 
-- **Last completed version:** v2.1.2 (Phase 7, Expanded Revenue
-  Recovery). Built and independently verified 2026-11-28 ~19:45 PKT;
+- **Last completed version:** v2.1.3 (Phase 7, Integration
+  Marketplace). Built and independently verified 2026-11-28 ~20:50 PKT;
   **NOT yet pushed — awaiting Aqib's yes.** App version is now
-  **2.1.2**. Phase 7 CONTINUES (v2.1.0 Agency Management, v2.1.1
-  White Label, v2.1.2 Expanded Revenue Recovery; next is v2.1.3
-  Integration Marketplace). Phase 6 is COMPLETE (v2.0.0 Workflow
+  **2.1.3**. **Phase 7 is COMPLETE** (v2.1.0 Agency Management, v2.1.1
+  White Label, v2.1.2 Expanded Revenue Recovery, v2.1.3 Integration
+  Marketplace; next is Phase 8 v3.0.0 Internationalization). Phase 6 is COMPLETE (v2.0.0 Workflow
   Engine, v2.0.1 AI Document Processing, v2.0.2 API and Integrations,
   and v2.0.3 Enterprise Readiness done). Phase 5 is complete
   (v1.5.0, v1.5.1, v1.5.2). Phase 4 is complete (v1.3.0, v1.3.1,
@@ -24,14 +24,14 @@ chat (see "Push rule" below).
   `docs/PRODUCTION-LAUNCH-CHECKLIST.md` (lawyer review, real Stripe,
   real mailer, hosting, domain).
 - **Repo:** https://github.com/mrpythonist/claimtrail — branch `main`, remote
-  head `2c72d4d4` (v2.1.1, pushed 2026-11-28 ~18:42 PKT after Aqib's
-  yes + approval card). 35 files in the v2.1.1 commit, read-back verified
-  (all 35 blob SHAs match the new head exactly).
-- **Tests at v2.1.2:** 843 backend (4980 assertions) + 529 frontend, all
+  head `88dd3b50` (v2.1.2, pushed 2026-11-28 ~19:46 PKT after Aqib's
+  yes + approval card). 55 files in the v2.1.2 commit, read-back verified
+  (all 55 blob SHAs match the new head exactly).
+- **Tests at v2.1.3:** 867 backend (5152 assertions) + 529 frontend, all
   passing. `npm run build` succeeds (83/83 pages). Live HTTP smoke test:
-  90/90 steps plus 1 CLI check on a fresh SQLite DB (see the
-  2026-11-28 v2.1.2 log entry). OpenAPI 274 internal paths (361 ops)
-  plus 8 public paths (9 ops), verified to match the live routes
+  57/57 steps plus 1 CLI check on a fresh SQLite DB (see the
+  2026-11-28 v2.1.3 log entry). OpenAPI 286 internal paths (376 ops)
+  plus 10 public paths (11 ops), verified to match the live routes
   exactly on both surfaces.
 - **Local-only files now pushed with v1.1.0:** `MASTER-CHECKLIST.md`,
   `DEVELOPMENT_PROGRESS.md`, `docs/DEPLOYMENT.md` rode with the v1.1.0
@@ -39,10 +39,10 @@ chat (see "Push rule" below).
 
 ## Next task
 
-**v2.1.3 — Integration Marketplace** (MASTER-CHECKLIST.md, Phase 7,
-Partner Ecosystem) is the next build. **Status 2026-11-28:
-v2.1.2 BUILT AND VERIFIED, NOT YET PUSHED — awaiting Aqib's yes.**
-v2.1.1 PUSHED, head `2c72d4d4`, Phase 7 CONTINUES.
+**v3.0.0 — Internationalization** (MASTER-CHECKLIST.md, Phase 8,
+Market Expansion) is the next build. **Status 2026-11-28:
+v2.1.3 BUILT AND VERIFIED, NOT YET PUSHED — awaiting Aqib's yes.**
+v2.1.2 PUSHED, head `88dd3b50`, **Phase 7 COMPLETE.**
 Before real customers, Aqib still has the launch decision: open
 signups vs closed pilot first (pilot prep ready, no pilot customer
 recruited) and the person-only items in
@@ -114,6 +114,194 @@ Aqib chose Phase 0 validation next; work starts with v0.1.0 on the
   Aqib's manual steps via the web UI.
 
 ## Daily log
+
+### 2026-11-28 — v2.1.3 Integration Marketplace built and verified (Phase 7 COMPLETE)
+
+- Gate check passed first (main agent): no other builder
+  was running, remote head on GitHub is `88dd3b50`
+  (v2.1.2, pushed 2026-11-28 ~19:46 PKT), and no
+  `claimtrail-scratch-v213` existed. Build started
+  2026-11-28 on Aqib's "Start v2.1.3 now" in the main
+  chat. This is the LAST version of Phase 7 (Partner
+  Ecosystem). Phase 7 is COMPLETE with this version; next
+  is Phase 8, starting with v3.0.0 Internationalization
+  (confirm from MASTER-CHECKLIST.md at the time).
+- Spec: MASTER-CHECKLIST.md v2.1.3 (7 items). All seven
+  verified live and checked.
+- Backend (new): migration
+  `2026_11_28_101600_create_integration_marketplace_tables.php`
+  (`integrations` table; `api_keys.integration_id` and
+  `webhook_endpoints.integration_id`, both nullable, null
+  on delete). `config/integrations.php` with the four
+  registerable types (`custom_webhook`,
+  `custom_accounting`, `custom_tms`, `custom`) and the
+  sandbox key prefix `ct_test_`. `Integration` model
+  (credentials `encrypted:array`, webhook URL `encrypted`,
+  both hidden; category derived from the provider).
+  `ApiKey::KIND_SANDBOX`; `ApiKeyService` sandbox scopes
+  (read scopes only) and sandbox key prefix.
+  `ExtensionFramework` (six webhook event points with
+  labels, triggers, and payload fields; `subscriptionsFor`
+  unifies standalone endpoints and integration
+  subscriptions). `IntegrationService` (directory of
+  built-in mock providers plus registerable types with
+  capabilities and connected state; onboarding guide as
+  data; permission matrix; register/update/delete/test
+  with shape-only credential checks — TMS needs client
+  credentials, accounting needs an API key and a company
+  name; `issueApiKey` limited to the requested scopes;
+  monitoring from webhook delivery rows over the last 30
+  days). `IntegrationController` (15 internal routes:
+  directory, onboarding, extension-points, permissions,
+  monitoring, subscriptions, list, register, show,
+  update, delete, test, deliveries, per-integration
+  monitoring, issue API key). Public `SandboxController`
+  (`GET /sandbox/ping`, `GET /sandbox/sample-claim` with
+  the fixed fixture `CT-SAMPLE-1`). `AuthenticateApiKey`
+  middleware refuses sandbox keys outside
+  `/api/public/v1/sandbox` with 403; `ApiKeyController`
+  accepts the `sandbox` kind. `AuditObserver` +
+  `AppServiceProvider` coverage for `Integration`
+  (`integration.created`, `integration.updated`,
+  `integration.deleted`, `integration.api_key_issued`).
+  Routes added in `routes/api.php` (static integration
+  routes before `/integrations/{integration}` to avoid
+  shadowing). Managing integrations needs
+  `manage-integrations` (owner, admin, operations manager,
+  dispatcher); writes need the Starter plan or better
+  (Free refused with 402), reads are open to every member
+  with the permission, following the webhook pattern.
+- Backend edits: `config/app.php` version 2.1.3;
+  HealthCheckTest version 2.1.2 to 2.1.3;
+  `IntegrationService::update` now syncs the linked
+  endpoint's name on rename (see the defect below).
+- Frontend: no changes. The marketplace is an API surface
+  plus docs; the Developers page already lists API keys.
+- OpenAPI: `docs/openapi.yaml` info.version 2.1.3 plus a
+  v2.1.3 paragraph in the description stating the honest
+  limits; 12 new paths (15 operations): `GET
+  /integrations/directory`, `GET /integrations/onboarding`,
+  `GET /integrations/extension-points`, `GET
+  /integrations/permissions`, `GET /integrations/monitoring`,
+  `GET /integrations/subscriptions`, `GET` + `POST
+  /integrations`, `GET` + `PUT` + `DELETE
+  /integrations/{integration}`, `POST
+  /integrations/{integration}/api-key`, `GET
+  /integrations/{integration}/deliveries`, `GET
+  /integrations/{integration}/monitoring`, `POST
+  /integrations/{integration}/test`; new schemas
+  `Integration`, `IntegrationDirectoryEntry`,
+  `IntegrationExtensionPoint`,
+  `IntegrationDeliveryCounts`, `IntegrationMonitoring`,
+  `IntegrationSubscription`; `ApiKey` kind enum gains
+  `sandbox` and the `integration_id` field; the
+  `/api-keys` POST kind enum gains `sandbox` and its
+  description covers sandbox keys. `docs/openapi-public.yaml`
+  version 2.1.3 plus a sandbox paragraph; new `Sandbox`
+  tag; 2 new paths (`GET /sandbox/ping`, `GET
+  /sandbox/sample-claim`). The diff vs live `artisan
+  route:list --json` is EXACT on both surfaces: internal
+  286 paths / 376 ops (was 274 / 361, +12 paths / +15
+  ops), public 10 paths / 11 ops (was 8 / 9, +2 / +2).
+- Live HTTP smoke (fresh SQLite DB, built-in PHP server
+  on port 8135, `QUEUE_CONNECTION=sync`; script
+  `~/workspace/claimtrail-scratch-v213/smoke/smoke-v213.py`,
+  runner `run-smoke.sh`): **57/57 steps plus 1 CLI check**
+  (marketplace migration present in migrate:status). All
+  checks passed, including: ops health version 2.1.3;
+  directory lists the 8 entries (mock QuickBooks, mock
+  Xero, mock, Trimble TMW, and the four registerable
+  types), all `live_available: false` and unconnected,
+  viewer refused 403; onboarding 5 steps with the sandbox
+  prefix `ct_test_` and 6 events; extension points the 6
+  events in order; permissions matrix with
+  manage-integrations, manage-api-keys, and sandbox +
+  broker key kinds; register 201 with the secret returned
+  once, a linked endpoint, no credentials or webhook URL
+  in the read, host only; unknown provider, event, or
+  scope 422; duplicate name 422; Free register 402;
+  viewer register 403; update renames, narrows events,
+  and disables, the linked endpoint following (events and
+  status via SQL); test endpoint `ok: true`,
+  `live_available: false`; issue key 201 with a `ct_live_`
+  key limited to the requested scopes, audit row
+  `integration.api_key_issued` present; no-scope
+  integration cannot issue a key (422); sandbox key
+  created 201 with a `ct_test_` prefix, write scope 422;
+  sandbox ping 200 (`sandbox: true`, `key_kind:
+  sandbox`), sample claim the fixed `CT-SAMPLE-1`
+  fixture, sandbox key refused 403 on live public claims,
+  live key may ping the sandbox, sample claim without
+  `claims:read` 403; subscriptions unify the standalone
+  endpoint and the integration subscription (2 entries);
+  webhook test fire records one pending delivery live
+  (the example host is unreachable, the retry budget is
+  not spent); monitoring counts delivered 1, failed 1,
+  pending 1, total 3 on both the org-wide and
+  per-integration endpoints, deliveries list 3 rows;
+  integration without an endpoint has no deliveries;
+  audit rows `integration.created` and
+  `integration.updated` present; delete removes the
+  linked endpoint but keeps the issued key
+  (`integration_id` cleared); org A cannot read org B's
+  integration (404).
+- Defects found and fixed in this build:
+  - **Linked endpoint name went stale on rename (real
+    bug, not a test issue):** `IntegrationService::update`
+    synced events and status to the linked webhook
+    endpoint but not the name, so after a rename the
+    subscription list kept showing the old name. The
+    smoke test caught it (subscription names were
+    `Standalone hook` and `Ops webhook` after the rename
+    to `Ops webhook renamed`). Fixed by syncing the
+    endpoint name on rename; regression assertion added
+    to
+    `test_update_syncs_events_and_status_to_linked_endpoint`.
+  - Test bugs in the new file: `actAs()` is defined per
+    test class, not in `TestCase` — added to
+    `IntegrationMarketplaceTest`; the sandbox key creation
+    test posted to `/api-keys` without the `/api/v1`
+    prefix (404); the tenant-scoped test needed
+    `actAs($userA)` / `actAs($userB)` switching because
+    the second `setupOrg()` switches the acting user.
+  - Smoke-script bug: the app version lives on the ops
+    health endpoint (`GET /ops/health`), not the public
+    `/health` — the smoke now checks `/ops/health`.
+- Verification numbers: backend **867 tests / 5,152
+  assertions, 0 failures** (was 843 / 4,980; +24 tests,
+  +172 assertions: +142 from the new
+  `backend/tests/Feature/IntegrationMarketplaceTest.php`
+  — 24 tests / 142 assertions — and +30 from the existing
+  RBAC route sweep, which asserts once per new internal
+  route for `auth:sanctum` and once for the organization
+  middleware; 833 warnings are the pre-existing phpdotenv
+  missing-`.env` noise). Frontend **529 tests / 70 files,
+  0 failures** (unchanged). Build **83/83 pages**
+  (unchanged). OpenAPI exact on both surfaces (internal
+  286/376, public 10/11). Live smoke 57/57 + 1 CLI. New
+  doc `docs/INTEGRATION-MARKETPLACE.md`;
+  `docs/DEVELOPER-API.md` gains a sandbox-keys section
+  and the index example now shows app_version 2.1.3.
+- Honest limits: **v2.1.3 completes Phase 7.** Still NO
+  submission channel (the app never sends a claim package
+  to a broker; "submitted" is hand-recorded); billing runs
+  on the mock provider (real Stripe is a later swap); no
+  real mailer (any email feature writes to the mail log
+  and delivers nothing); no live DNS/TLS provisioning; no
+  malware scanning on uploads; Sanctum tokens never
+  expire and the token lives in localStorage (standing
+  gap); no carrier deletion. No live third-party provider
+  is wired: every provider is mock or local, credentials
+  are stored only and never verified live, and webhook
+  delivery follows the existing local HMAC system — not a
+  live delivery guarantee to real providers. Nothing
+  verified on Docker, live Postgres, live Redis, S3, a
+  real mailer, or browser E2E — none of those exist on
+  this VM.
+- Nothing is pushed. The main agent runs its own
+  independent verification and delivers the ready-to-push
+  notice, pushing only on Aqib's explicit yes + approval
+  card.
 
 ### 2026-11-28 — v2.1.2 Expanded Revenue Recovery built and verified (Phase 7 continues)
 

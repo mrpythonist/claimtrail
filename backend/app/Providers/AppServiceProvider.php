@@ -18,6 +18,7 @@ use App\Models\EvidenceFile;
 use App\Models\EvidenceRequirement;
 use App\Models\EvidenceTemplate;
 use App\Models\ExportTemplate;
+use App\Models\Integration;
 use App\Models\Organization;
 use App\Models\OrganizationBranding;
 use App\Models\OrganizationInvitation;
@@ -129,6 +130,12 @@ class AppServiceProvider extends ServiceProvider
         // claim must prove and what runs when it is created.
         Workflow::observe(AuditObserver::class);
         EvidenceRequirement::observe(AuditObserver::class);
+
+        // Integration marketplace (v2.1.3): registered
+        // integrations are audited like the other
+        // configuration records, because they decide which
+        // third parties receive organization events.
+        Integration::observe(AuditObserver::class);
 
         // Webhook events (v2.0.2): the observer fires the
         // claim, payment, document, and workflow-run events

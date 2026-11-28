@@ -14,6 +14,7 @@ use App\Models\EvidenceFile;
 use App\Models\EvidenceRequirement;
 use App\Models\EvidenceTemplate;
 use App\Models\ExportTemplate;
+use App\Models\Integration;
 use App\Models\OrganizationBranding;
 use App\Models\OrganizationInvitation;
 use App\Models\OrganizationMember;
@@ -128,6 +129,10 @@ class AuditObserver
             'event_category_id', 'claim_category',
             'document_category', 'is_required', 'min_files',
             'notes',
+        ],
+        Integration::class => [
+            'provider', 'category', 'name', 'status',
+            'events', 'requested_scopes',
         ],
     ];
 

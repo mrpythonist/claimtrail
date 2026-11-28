@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\Public\V1\PublicApiController;
+use App\Http\Controllers\Api\Public\V1\SandboxController;
 use App\Http\Controllers\Api\V1\AccountingController;
 use App\Http\Controllers\Api\V1\AgencyController;
 use App\Http\Controllers\Api\V1\AnalyticsController;
@@ -39,6 +40,7 @@ use App\Http\Controllers\Api\V1\ImportRunController;
 use App\Http\Controllers\Api\V1\ImportScheduleController;
 use App\Http\Controllers\Api\V1\InboundEmailAddressController;
 use App\Http\Controllers\Api\V1\InboundEmailController;
+use App\Http\Controllers\Api\V1\IntegrationController;
 use App\Http\Controllers\Api\V1\LeadController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\NotificationPreferenceController;
@@ -609,6 +611,38 @@ Route::prefix('v1')->middleware('correlation')->group(function () {
             Route::post('/accounting/{accounting}/sync', [AccountingController::class, 'sync']);
             Route::delete('/accounting/{accounting}', [AccountingController::class, 'destroy']);
 
+            // Integration marketplace (v2.1.3, last version of
+            // Phase 7): the integration directory, third-party
+            // registration, developer onboarding, the extension
+            // framework, webhook subscriptions, integration
+            // permissions, and integration monitoring. Managing
+            // integrations needs manage-integrations (owner,
+            // admin, operations manager, dispatcher); writes
+            // need the Starter plan or better (Free refused
+            // with 402), reads are open to every member with
+            // the permission, following the webhook pattern.
+            // The static routes come before /integrations/{id}
+            // so /integrations/directory is never read as an
+            // integration id. No live third-party provider is
+            // wired: credentials are stored encrypted, never
+            // returned, and never verified against a live
+            // provider.
+            Route::get('/integrations/directory', [IntegrationController::class, 'directory']);
+            Route::get('/integrations/onboarding', [IntegrationController::class, 'onboarding']);
+            Route::get('/integrations/extension-points', [IntegrationController::class, 'extensionPoints']);
+            Route::get('/integrations/permissions', [IntegrationController::class, 'permissions']);
+            Route::get('/integrations/monitoring', [IntegrationController::class, 'monitoring']);
+            Route::get('/integrations/subscriptions', [IntegrationController::class, 'subscriptions']);
+            Route::get('/integrations', [IntegrationController::class, 'index']);
+            Route::post('/integrations', [IntegrationController::class, 'store']);
+            Route::get('/integrations/{integration}', [IntegrationController::class, 'show']);
+            Route::put('/integrations/{integration}', [IntegrationController::class, 'update']);
+            Route::delete('/integrations/{integration}', [IntegrationController::class, 'destroy']);
+            Route::post('/integrations/{integration}/test', [IntegrationController::class, 'test']);
+            Route::get('/integrations/{integration}/deliveries', [IntegrationController::class, 'deliveries']);
+            Route::get('/integrations/{integration}/monitoring', [IntegrationController::class, 'monitoringFor']);
+            Route::post('/integrations/{integration}/api-key', [IntegrationController::class, 'issueApiKey']);
+
             // Enterprise readiness (v2.0.3): disaster recovery,
             // load tests, alert rules and alerts, SLOs, and the
             // security self-assessment. Every route needs
@@ -763,4 +797,15 @@ Route::prefix('public/v1')->middleware(['correlation', 'api-key'])->group(functi
     Route::get('/shipments/{shipment}', [PublicApiController::class, 'showShipment']);
     Route::get('/payments', [PublicApiController::class, 'listPayments']);
     Route::get('/documents', [PublicApiController::class, 'listDocuments']);
+
+    // Public sandbox (v2.1.3): fixed sample data for
+    // developers with a sandbox key (ct_test_…). Both
+    // endpoints answer without reading or writing any
+    // organization data. Sandbox keys are valid only here;
+    // the api-key middleware refuses them on every other
+    // public route. A live key may also call these
+    // endpoints, so an integration can verify its client
+    // against the sample shape before it touches real data.
+    Route::get('/sandbox/ping', [SandboxController::class, 'ping']);
+    Route::get('/sandbox/sample-claim', [SandboxController::class, 'sampleClaim']);
 });

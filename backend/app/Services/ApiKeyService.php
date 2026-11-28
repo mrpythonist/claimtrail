@@ -23,7 +23,10 @@ use Illuminate\Validation\ValidationException;
  * claims:read, claims:write, shipments:read,
  * payments:read, documents:read, broker:status. Broker keys
  * may only carry claims:read and broker:status, and must
- * name the broker they belong to.
+ * name the broker they belong to. Sandbox keys (v2.1.3)
+ * carry read scopes only, start with ct_test_, and are valid
+ * only on the public sandbox endpoints, which return fixed
+ * sample data and never read or write organization data.
  *
  * Rotation issues a replacement key and moves the old key
  * to rotating with a grace window (config
@@ -78,6 +81,24 @@ class ApiKeyService
     }
 
     /**
+     * Scopes a sandbox (test) key may carry. Sandbox keys are
+     * read-only: they can never write, and broker:status is
+     * not a sandbox scope, because a sandbox key belongs to
+     * no broker.
+     *
+     * @return array<int, string>
+     */
+    public static function sandboxScopes(): array
+    {
+        return [
+            self::SCOPE_CLAIMS_READ,
+            self::SCOPE_SHIPMENTS_READ,
+            self::SCOPE_PAYMENTS_READ,
+            self::SCOPE_DOCUMENTS_READ,
+        ];
+    }
+
+    /**
      * The SHA-256 hash stored for a presented key.
      */
     public static function hash(string $key): string
@@ -100,10 +121,14 @@ class ApiKeyService
         string $kind = ApiKey::KIND_STANDARD,
         ?string $brokerName = null,
         ?string $expiresAt = null,
+        ?string $integrationId = null,
     ): array {
         $scopes = $this->validateScopes($scopes, $kind, $brokerName);
 
-        $plainText = config('public_api.key_prefix').Str::random(40);
+        $prefix = $kind === ApiKey::KIND_SANDBOX
+            ? (string) config('integrations.sandbox_key_prefix', 'ct_test_')
+            : config('public_api.key_prefix');
+        $plainText = $prefix.Str::random(40);
 
         $key = ApiKey::create([
             'organization_id' => $organization->getKey(),
@@ -114,6 +139,7 @@ class ApiKeyService
             'scopes' => $scopes,
             'status' => ApiKey::STATUS_ACTIVE,
             'broker_name' => $brokerName,
+            'integration_id' => $integrationId,
             'expires_at' => $expiresAt,
             'created_by' => $creator->getKey(),
         ]);
@@ -194,7 +220,8 @@ class ApiKeyService
      * read/status scopes, and a broker key must name its
      * broker. Standard keys may not carry broker:status:
      * that scope exists so a broker's key is recognisable
-     * as a broker key.
+     * as a broker key. Sandbox keys are read-only and must
+     * not name a broker.
      *
      * @param  array<int, string>  $scopes
      * @return array<int, string>
@@ -213,6 +240,22 @@ class ApiKeyService
             if (! in_array($scope, self::scopes(), true)) {
                 throw ValidationException::withMessages([
                     'scopes' => "Unknown scope: {$scope}.",
+                ]);
+            }
+        }
+
+        if ($kind === ApiKey::KIND_SANDBOX) {
+            foreach ($scopes as $scope) {
+                if (! in_array($scope, self::sandboxScopes(), true)) {
+                    throw ValidationException::withMessages([
+                        'scopes' => "Sandbox keys may only carry read scopes.",
+                    ]);
+                }
+            }
+
+            if ($brokerName !== null && trim($brokerName) !== '') {
+                throw ValidationException::withMessages([
+                    'broker_name' => 'A sandbox key must not name a broker.',
                 ]);
             }
         }
@@ -260,6 +303,7 @@ class ApiKeyService
             'scopes' => $key->scopes ?? [],
             'status' => $key->status,
             'broker_name' => $key->broker_name,
+            'integration_id' => $key->integration_id,
             'rotated_from_id' => $key->rotated_from_id,
             'grace_ends_at' => $key->grace_ends_at?->toIso8601String(),
             'last_used_at' => $key->last_used_at?->toIso8601String(),

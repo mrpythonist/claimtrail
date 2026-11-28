@@ -59,6 +59,15 @@ class AuthenticateApiKey
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
 
+        // Sandbox keys (v2.1.3) are valid only on the public
+        // sandbox endpoints, which return fixed sample data
+        // and never touch organization data. A sandbox key on
+        // any other public route is refused with a 403, so it
+        // can never read or write live data.
+        if ($key->kind === ApiKey::KIND_SANDBOX && ! str_starts_with($request->path(), 'api/public/v1/sandbox')) {
+            return response()->json(['message' => 'Sandbox keys are only valid on the sandbox endpoints.'], 403);
+        }
+
         try {
             $this->entitlements->authorizePublicApi($organization);
         } catch (\App\Exceptions\EntitlementExceededException $e) {

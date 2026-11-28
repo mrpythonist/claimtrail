@@ -23,6 +23,9 @@ use Illuminate\Validation\Rule;
  * in the create and rotate responses, under `plain_text_key`;
  * every other response carries only the prefix, the scopes,
  * and the status. Listing never reveals a usable key.
+ * Sandbox keys (v2.1.3) start with ct_test_, carry read
+ * scopes only, and are valid only on the public sandbox
+ * endpoints.
  */
 class ApiKeyController extends Controller
 {
@@ -79,7 +82,7 @@ class ApiKeyController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
-            'kind' => ['nullable', 'string', Rule::in([ApiKey::KIND_STANDARD, ApiKey::KIND_BROKER])],
+            'kind' => ['nullable', 'string', Rule::in([ApiKey::KIND_STANDARD, ApiKey::KIND_BROKER, ApiKey::KIND_SANDBOX])],
             'scopes' => ['required', 'array', 'min:1'],
             'scopes.*' => ['string', Rule::in(ApiKeyService::scopes())],
             'broker_name' => ['nullable', 'string', 'max:255'],

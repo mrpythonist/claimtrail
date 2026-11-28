@@ -1,6 +1,7 @@
 # Developer API
 
-The public REST API for ClaimTrail (v2.0.2). A machine-readable
+The public REST API for ClaimTrail (v2.0.2, with the
+sandbox added in v2.1.3). A machine-readable
 definition is in `docs/openapi-public.yaml`; the internal API
 the frontend uses is a separate surface, documented in
 `docs/openapi.yaml` and `docs/API.md`.
@@ -55,6 +56,46 @@ A later `GET /api/v1/api-keys/<id>` returns the same row
 without `plain_text_key`: only the prefix, which is how you
 tell keys apart.
 
+## Sandbox keys
+
+Build against the sandbox before you touch real data. A
+sandbox key (`ct_test_…`) carries read scopes only — a
+write scope is refused with 422 — and works only on the
+two sandbox endpoints. A sandbox key is refused with 403
+on every other public route.
+
+```bash
+curl -X POST http://localhost:8000/api/v1/api-keys \
+  -H "Authorization: Bearer <user token>" \
+  -H "X-Organization-Id: <organization uuid>" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Sandbox key", "kind": "sandbox", "scopes": ["claims:read"]}'
+```
+
+```bash
+curl http://localhost:8000/api/public/v1/sandbox/ping \
+  -H "Authorization: Bearer <sandbox key>"
+```
+
+```bash
+curl http://localhost:8000/api/public/v1/sandbox/sample-claim \
+  -H "Authorization: Bearer <sandbox key>"
+```
+
+The ping needs no scope and answers with the key's
+identity. The sample claim needs `claims:read` and returns
+the fixed fixture `CT-SAMPLE-1`: its reference, amounts,
+and dates never change, and it belongs to no organization.
+Both endpoints return fixed sample data and never read or
+write organization data. A live key may also call the
+sandbox endpoints, so you can verify your client against
+the sample shape before it touches real data. The full
+onboarding guide — steps, scopes, events, and how sandbox
+keys work — is also available as data from the internal
+API (`GET /api/v1/integrations/onboarding`); the
+marketplace surface is documented in
+`docs/INTEGRATION-MARKETPLACE.md`.
+
 ## Scopes
 
 | Scope | Allows |
@@ -91,7 +132,7 @@ rate limit that applies to it:
   "data": {
     "service": "ClaimTrail Public API",
     "version": "v1",
-    "app_version": "2.0.2",
+    "app_version": "2.1.3",
     "organization_id": "01a21ff6-9af0-77ef-aa5f-7b0bcc16d505",
     "key_id": "01a21ff6-aace-7343-8e37-de51206495ad",
     "key_kind": "standard",

@@ -693,13 +693,13 @@ Goal: Build a complete, production-ready, profitable B2B SaaS platform.
 
 ### v2.1.3 — Integration Marketplace
 
-- [ ] Integration directory.
-- [ ] Third-party integration registration.
-- [ ] Developer onboarding.
-- [ ] Extension framework.
-- [ ] Webhook subscriptions.
-- [ ] Integration permissions.
-- [ ] Integration monitoring.
+- [x] Integration directory.
+- [x] Third-party integration registration.
+- [x] Developer onboarding.
+- [x] Extension framework.
+- [x] Webhook subscriptions.
+- [x] Integration permissions.
+- [x] Integration monitoring.
 
 ---
 

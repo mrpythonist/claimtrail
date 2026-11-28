@@ -33,6 +33,7 @@ class WebhookEndpoint extends Model
 
     protected $fillable = [
         'organization_id',
+        'integration_id',
         'name',
         'url',
         'secret',
@@ -67,6 +68,16 @@ class WebhookEndpoint extends Model
         $events = $this->events ?? [];
 
         return $events === [] || in_array($event, $events, true);
+    }
+
+    /**
+     * The registered integration this endpoint was created
+     * for, if any (v2.1.3). Null for endpoints created
+     * directly on the developers page.
+     */
+    public function integration(): BelongsTo
+    {
+        return $this->belongsTo(Integration::class, 'integration_id');
     }
 
     /**

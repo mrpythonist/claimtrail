@@ -17,8 +17,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * without ever revealing it. scopes is the list of granted
  * scopes (see ApiKeyService::SCOPES). status is active,
  * rotating (an old key inside its rotation grace window), or
- * revoked. kind is standard or broker: broker keys are
- * read/status only and must name the broker.
+ * revoked. kind is standard, broker, or sandbox: broker keys
+ * are read/status only and must name the broker; sandbox keys
+ * carry read scopes only, start with ct_test_, and are valid
+ * only on the public sandbox endpoints, which return fixed
+ * sample data and never touch organization data (v2.1.3).
+ * integration_id links a key issued for a registered
+ * integration (v2.1.3); null for keys issued directly.
  */
 class ApiKey extends Model
 {
@@ -27,6 +32,8 @@ class ApiKey extends Model
     public const KIND_STANDARD = 'standard';
 
     public const KIND_BROKER = 'broker';
+
+    public const KIND_SANDBOX = 'sandbox';
 
     public const STATUS_ACTIVE = 'active';
 
@@ -43,6 +50,7 @@ class ApiKey extends Model
         'scopes',
         'status',
         'broker_name',
+        'integration_id',
         'rotated_from_id',
         'grace_ends_at',
         'last_used_at',
@@ -97,6 +105,15 @@ class ApiKey extends Model
     public function hasScope(string $scope): bool
     {
         return in_array($scope, $this->scopes ?? [], true);
+    }
+
+    /**
+     * The registered integration this key was issued for,
+     * if any.
+     */
+    public function integration(): BelongsTo
+    {
+        return $this->belongsTo(Integration::class, 'integration_id');
     }
 
     /**

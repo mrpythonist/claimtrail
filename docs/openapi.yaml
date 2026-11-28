@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: ClaimTrail API
-  version: 2.1.2
+  version: 2.1.3
   description: >
     Multi-tenant transportation revenue recovery API. Milestones 1, 2,
     3, and 4 cover authentication, organizations, members, invitations,
@@ -116,6 +116,21 @@ info:
     here submits a claim package to a broker: submission
     stays hand-recorded, and billing still runs on the mock
     provider.
+    Version 2.1.3 adds the integration marketplace, the last
+    version of Phase 7: an integration directory of built-in
+    mock providers and registerable third-party types,
+    third-party registration with credentials stored
+    encrypted and never returned, developer onboarding with
+    sandbox keys (ct_test_, read scopes only, valid only on
+    the sandbox endpoints), an extension framework of six
+    webhook event points, per-integration webhook
+    subscriptions with delivery status, an integration
+    permission matrix, and per-integration delivery
+    monitoring from the webhook delivery log. No live
+    third-party provider is wired: every provider is mock
+    or local, credentials are stored only and never verified
+    against a live provider, and webhook delivery follows
+    the existing local HMAC system.
 servers:
   - url: http://localhost:8000/api/v1
     description: Local development
@@ -160,6 +175,7 @@ tags:
   - name: Enterprise
   - name: Agency
   - name: WhiteLabel
+  - name: Integrations
 paths:
   /auth/register:
     post:
@@ -8307,7 +8323,11 @@ paths:
         again. Keys are stored hashed (SHA-256). Standard keys
         may not carry broker:status; broker keys must name the
         broker and may only carry claims:read and broker:status.
-        Requires manage-api-keys; Free plan refused with 402.
+        Sandbox keys (ct_test_) carry read scopes only and
+        work only on the public sandbox endpoints, which
+        return fixed sample data and never touch organization
+        data. Requires manage-api-keys; Free plan refused with
+        402.
       parameters:
         - $ref: "#/components/parameters/OrganizationHeader"
       requestBody:
@@ -8319,7 +8339,7 @@ paths:
               required: [name, scopes]
               properties:
                 name: { type: string, maxLength: 100 }
-                kind: { type: string, enum: [standard, broker], default: standard }
+                kind: { type: string, enum: [standard, broker, sandbox], default: standard }
                 scopes:
                   type: array
                   items:
@@ -8644,6 +8664,560 @@ paths:
                       $ref: "#/components/schemas/WebhookDelivery"
                   meta:
                     $ref: "#/components/schemas/PaginationMeta"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /integrations/directory:
+    get:
+      tags: [Integrations]
+      summary: List the integration directory
+      description: >-
+        The integration directory: built-in mock providers
+        (mock QuickBooks, mock Xero, the mock TMS providers)
+        and registerable third-party types, with capabilities
+        and whether this organization already has one
+        connected. Every entry is mock or local:
+        live_available is always false. Requires
+        manage-integrations.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+      responses:
+        "200":
+          description: Integration directory
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/IntegrationDirectoryEntry"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /integrations/onboarding:
+    get:
+      tags: [Integrations]
+      summary: Get the developer onboarding guide
+      description: >-
+        The steps to build an integration, the API scopes,
+        the webhook events, and how sandbox keys work.
+        Documentation as data, so the frontend can render it
+        without hardcoding the vocabulary. Requires
+        manage-integrations.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+      responses:
+        "200":
+          description: Onboarding guide
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      steps:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            title: { type: string }
+                            body: { type: string }
+                      scopes:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            value: { type: string }
+                            label: { type: string }
+                      sandbox_scopes:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            value: { type: string }
+                            label: { type: string }
+                      events:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/IntegrationExtensionPoint"
+                      sandbox_key_prefix: { type: string }
+                      rate_limit_per_minute: { type: integer }
+                      webhook_max_attempts: { type: integer }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /integrations/extension-points:
+    get:
+      tags: [Integrations]
+      summary: List the extension points
+      description: >-
+        The webhook events an integration may subscribe to,
+        what fires each one, and what the payload carries.
+        Extensions are webhook subscriptions only: there is
+        no plugin runtime, no code execution, and no dynamic
+        loading. Requires manage-integrations.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+      responses:
+        "200":
+          description: Extension points
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/IntegrationExtensionPoint"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /integrations/permissions:
+    get:
+      tags: [Integrations]
+      summary: Get the integration permission matrix
+      description: >-
+        Which roles may do what on the integration surface,
+        which plan each surface needs, and which API key
+        kinds exist. Requires manage-integrations.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+      responses:
+        "200":
+          description: Permission matrix
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      permissions:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            permission: { type: string }
+                            label: { type: string }
+                            roles:
+                              type: array
+                              items: { type: string }
+                            plan: { type: string }
+                            covers: { type: string }
+                      key_kinds:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            kind: { type: string }
+                            label: { type: string }
+                            prefix: { type: string }
+                            scopes: { type: string }
+                            note: { type: string }
+                      scopes:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            value: { type: string }
+                            label: { type: string }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /integrations/monitoring:
+    get:
+      tags: [Integrations]
+      summary: List per-integration delivery health
+      description: >-
+        Delivery health for every registered integration plus
+        every standalone webhook endpoint: delivery counts
+        from the last 30 days, last delivery, and last error.
+        Requires manage-integrations.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+      responses:
+        "200":
+          description: Integration monitoring
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      integrations:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/IntegrationMonitoring"
+                      webhook_endpoints:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            webhook_endpoint_id: { type: string, format: uuid }
+                            name: { type: string }
+                            status: { type: string, enum: [active, disabled] }
+                            deliveries:
+                              $ref: "#/components/schemas/IntegrationDeliveryCounts"
+                            last_delivered_at: { type: string, format: date-time, nullable: true }
+                            last_error: { type: string, nullable: true }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /integrations/subscriptions:
+    get:
+      tags: [Integrations]
+      summary: List webhook subscriptions
+      description: >-
+        The unified subscription list: standalone webhook
+        endpoints plus the subscriptions of registered
+        integrations, each with its delivery status. An
+        integration without a webhook URL has no
+        subscription. Requires manage-integrations.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+      responses:
+        "200":
+          description: Webhook subscriptions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/IntegrationSubscription"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /integrations:
+    get:
+      tags: [Integrations]
+      summary: List registered integrations
+      description: >-
+        The organization's registered integrations, newest
+        first. Credentials are never returned, and the
+        webhook URL is never returned: only its host.
+        Requires manage-integrations.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        "200":
+          description: Registered integrations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Integration"
+                  meta:
+                    $ref: "#/components/schemas/PaginationMeta"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [Integrations]
+      summary: Register a third-party integration
+      description: >-
+        Register an integration with a type, a display name,
+        and credentials. Credentials are validated for shape
+        only and stored encrypted: they are never returned
+        and never verified against a live provider. A TMS
+        integration needs client credentials; an accounting
+        integration needs an API key and a company name.
+        When the integration subscribes to events it gets a
+        linked webhook endpoint, and the signing secret is
+        returned exactly once, in plain_text_secret, and never
+        again. Requires manage-integrations; Free plan
+        refused with 402.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, name]
+              properties:
+                provider:
+                  type: string
+                  enum: [custom_webhook, custom_accounting, custom_tms, custom]
+                name: { type: string, maxLength: 100 }
+                credentials:
+                  type: object
+                  description: Stored encrypted, never returned, never verified live
+                settings:
+                  type: object
+                  description: For custom_accounting, company_name is required
+                events:
+                  type: array
+                  items:
+                    type: string
+                    enum: [claim.created, claim.updated, claim.paid, payment.recorded, document.processed, workflow.run_completed]
+                webhook_url: { type: string, format: uri, maxLength: 2000 }
+                requested_scopes:
+                  type: array
+                  items:
+                    type: string
+                    enum: [claims:read, claims:write, shipments:read, payments:read, documents:read, broker:status]
+      responses:
+        "201":
+          description: Integration registered
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Integration"
+                  plain_text_secret:
+                    type: string
+                    description: The webhook signing secret, shown exactly once
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /integrations/{integration}:
+    get:
+      tags: [Integrations]
+      summary: Get one integration
+      description: >-
+        One registered integration. Credentials are never
+        returned, and the webhook URL is never returned:
+        only its host. Requires manage-integrations.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: integration
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Integration
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Integration"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [Integrations]
+      summary: Update an integration
+      description: >-
+        Change an integration's name, status, settings,
+        events, or requested scopes. The provider, the
+        credentials, and the webhook URL cannot be changed
+        here: rotate them by deleting and re-registering.
+        Renaming, event, and status changes follow through
+        to the linked webhook endpoint. Requires
+        manage-integrations; Free plan refused with 402.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: integration
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 100 }
+                status: { type: string, enum: [active, disabled] }
+                settings:
+                  type: object
+                events:
+                  type: array
+                  items:
+                    type: string
+                    enum: [claim.created, claim.updated, claim.paid, payment.recorded, document.processed, workflow.run_completed]
+                requested_scopes:
+                  type: array
+                  items:
+                    type: string
+                    enum: [claims:read, claims:write, shipments:read, payments:read, documents:read, broker:status]
+      responses:
+        "200":
+          description: Integration updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Integration"
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [Integrations]
+      summary: Delete an integration
+      description: >-
+        Delete a registered integration. Its linked webhook
+        endpoint goes with it; keys issued for it stay
+        usable. Requires manage-integrations.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: integration
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Integration deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /integrations/{integration}/api-key:
+    post:
+      tags: [Integrations]
+      summary: Issue an API key for an integration
+      description: >-
+        Issue a live API key for an integration, limited to
+        the scopes the integration requested. The full key is
+        returned exactly once, in plain_text_key, and never
+        again. An integration with no requested scopes cannot
+        issue a key. Requires manage-integrations; Free plan
+        refused with 402.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: integration
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 100 }
+      responses:
+        "201":
+          description: API key issued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ApiKey"
+                  plain_text_key:
+                    type: string
+                    description: The full key, shown exactly once
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /integrations/{integration}/deliveries:
+    get:
+      tags: [Integrations]
+      summary: List deliveries for an integration
+      description: >-
+        The delivery history for an integration's linked
+        webhook endpoint, newest first. An integration
+        without a linked endpoint has no deliveries.
+        Requires manage-integrations.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: integration
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        "200":
+          description: Integration deliveries
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/WebhookDelivery"
+                  meta:
+                    $ref: "#/components/schemas/PaginationMeta"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /integrations/{integration}/monitoring:
+    get:
+      tags: [Integrations]
+      summary: Get delivery health for one integration
+      description: >-
+        Delivery health for one integration, from its linked
+        endpoint's delivery rows over the last 30 days. An
+        integration without a linked endpoint has no
+        deliveries. Requires manage-integrations.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: integration
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Integration monitoring
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/IntegrationMonitoring"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /integrations/{integration}/test:
+    post:
+      tags: [Integrations]
+      summary: Test an integration's settings
+      description: >-
+        Test an integration's settings shape. The test never
+        contacts a live provider: every provider here is mock
+        or local. Requires manage-integrations; Free plan
+        refused with 402.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: integration
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Integration test result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      ok: { type: boolean }
+                      live_available: { type: boolean }
+                      message: { type: string }
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
   /accounting/providers:
@@ -13981,13 +14555,14 @@ components:
         id: { type: string, format: uuid }
         organization_id: { type: string, format: uuid }
         name: { type: string }
-        kind: { type: string, enum: [standard, broker] }
+        kind: { type: string, enum: [standard, broker, sandbox] }
         key_prefix: { type: string, description: "First 12 characters of the full key" }
         scopes:
           type: array
           items: { type: string }
         status: { type: string, enum: [active, rotating, revoked] }
         broker_name: { type: string, nullable: true }
+        integration_id: { type: string, format: uuid, nullable: true }
         rotated_from_id: { type: string, format: uuid, nullable: true }
         grace_ends_at: { type: string, format: date-time, nullable: true }
         last_used_at: { type: string, format: date-time, nullable: true }
@@ -14032,6 +14607,113 @@ components:
         delivered_at: { type: string, format: date-time, nullable: true }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    Integration:
+      type: object
+      description: >-
+        A registered third-party integration. Credentials are
+        never returned, and the webhook URL is never
+        returned: only its host. Every provider is mock or
+        local: live_available is always false.
+      properties:
+        id: { type: string, format: uuid }
+        organization_id: { type: string, format: uuid }
+        provider: { type: string, enum: [custom_webhook, custom_accounting, custom_tms, custom] }
+        category: { type: string, enum: [webhook, accounting, tms, generic] }
+        name: { type: string }
+        status: { type: string, enum: [active, disabled] }
+        capabilities:
+          type: array
+          items: { type: string }
+        live_available: { type: boolean }
+        events:
+          type: array
+          items: { type: string }
+        webhook_url_host: { type: string, nullable: true }
+        webhook_endpoint_id: { type: string, format: uuid, nullable: true }
+        requested_scopes:
+          type: array
+          items: { type: string }
+        settings:
+          type: object
+        last_delivered_at: { type: string, format: date-time, nullable: true }
+        last_error: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    IntegrationDirectoryEntry:
+      type: object
+      description: >-
+        One entry of the integration directory: a built-in
+        mock provider or a registerable third-party type.
+        live_available is always false: no live third-party
+        provider is wired.
+      properties:
+        provider: { type: string }
+        label: { type: string }
+        category: { type: string, enum: [accounting, tms, webhook, generic] }
+        kind: { type: string, enum: [built-in, registerable] }
+        capabilities:
+          type: array
+          items: { type: string }
+        live_available: { type: boolean }
+        connected: { type: boolean }
+        credential_fields:
+          type: array
+          items: { type: string }
+        description: { type: string }
+    IntegrationExtensionPoint:
+      type: object
+      description: >-
+        One webhook event an integration may subscribe to.
+        Extensions are webhook subscriptions only: there is
+        no plugin runtime, no code execution, and no dynamic
+        loading.
+      properties:
+        event: { type: string }
+        label: { type: string }
+        fired_when: { type: string }
+        payload:
+          type: array
+          items: { type: string }
+    IntegrationDeliveryCounts:
+      type: object
+      description: Delivery counts for one endpoint over the last 30 days.
+      properties:
+        delivered: { type: integer }
+        failed: { type: integer }
+        pending: { type: integer }
+        total: { type: integer }
+    IntegrationMonitoring:
+      type: object
+      description: >-
+        Delivery health for one integration, from its linked
+        endpoint's delivery rows over the last 30 days.
+      properties:
+        integration_id: { type: string, format: uuid }
+        name: { type: string }
+        provider: { type: string }
+        status: { type: string, enum: [active, disabled] }
+        deliveries:
+          $ref: "#/components/schemas/IntegrationDeliveryCounts"
+        last_delivered_at: { type: string, format: date-time, nullable: true }
+        last_error: { type: string, nullable: true }
+    IntegrationSubscription:
+      type: object
+      description: >-
+        One webhook subscription: a standalone endpoint or a
+        registered integration's linked endpoint, with its
+        delivery status.
+      properties:
+        type: { type: string, enum: [webhook, integration] }
+        id: { type: string, format: uuid }
+        integration_id: { type: string, format: uuid, nullable: true }
+        name: { type: string }
+        url_host: { type: string, nullable: true }
+        events:
+          type: array
+          items: { type: string }
+        status: { type: string, enum: [active, disabled] }
+        last_delivered_at: { type: string, format: date-time, nullable: true }
+        last_error: { type: string, nullable: true }
     AccountingConnection:
       type: object
       description: >-

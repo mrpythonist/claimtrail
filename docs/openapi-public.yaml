@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: ClaimTrail Public API
-  version: 2.0.2
+  version: 2.1.3
   description: >-
     The public REST API for ClaimTrail (v2.0.2): a separate
     surface from the internal API the frontend uses
@@ -34,7 +34,13 @@ info:
     version does not send claim packages to a broker, and no
     submission channel exists. Accounting integrations are
     mock only (QuickBooks / Xero modelled schema-only): no
-    live credentials, no real sync, no money moves. See
+    live credentials, no real sync, no money moves. Version
+    2.1.3 adds the sandbox: sandbox keys (ct_test_) carry
+    read scopes only and work only on /sandbox/ping and
+    /sandbox/sample-claim, which return fixed sample data
+    and never read or write organization data. A sandbox key
+    is refused with 403 on every other public route; a live
+    key may also call the sandbox endpoints. See
     docs/DEVELOPER-API.md for worked curl examples and
     webhook signature verification.
 servers:
@@ -45,6 +51,7 @@ security:
 tags:
   - name: Public
   - name: Broker
+  - name: Sandbox
 paths:
   /:
     get:
@@ -322,6 +329,72 @@ paths:
                       $ref: "#/components/schemas/PublicDocument"
                   meta:
                     $ref: "#/components/schemas/PaginationMeta"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /sandbox/ping:
+    get:
+      tags: [Sandbox]
+      summary: Ping the sandbox
+      description: >-
+        Confirm the key works and say what it is. Needs no
+        scope: any usable key may ping, sandbox or live.
+        Sandbox keys are valid only here and on
+        /sandbox/sample-claim.
+      responses:
+        "200":
+          description: Sandbox ping
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      service: { type: string }
+                      sandbox: { type: boolean }
+                      key_id: { type: string, format: uuid }
+                      key_kind: { type: string, enum: [standard, broker, sandbox] }
+                      scopes:
+                        type: array
+                        items: { type: string }
+                      message: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /sandbox/sample-claim:
+    get:
+      tags: [Sandbox]
+      summary: Get the fixed sample claim
+      description: >-
+        A fixed sample claim, in the same shape as the live
+        claim resource. The reference, amounts, and dates
+        never change, and it belongs to no organization: the
+        sandbox never reads or writes organization data.
+        Requires claims:read.
+      responses:
+        "200":
+          description: Sample claim
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id: { type: string, format: uuid }
+                      claim_reference: { type: string, description: "Fixed fixture: CT-SAMPLE-1" }
+                      shipment_reference: { type: string, description: "Fixed fixture: LOAD-SAMPLE-1" }
+                      claim_category: { type: string }
+                      status: { type: string }
+                      requested_amount: { type: string, description: Decimal string }
+                      accepted_amount: { type: string, nullable: true, description: Decimal string }
+                      recovered_amount: { type: string, nullable: true, description: Decimal string }
+                      currency: { type: string }
+                      sandbox: { type: boolean, description: Always true }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "402": { $ref: "#/components/responses/PlanLimitExceeded" }
         "403": { $ref: "#/components/responses/Forbidden" }
