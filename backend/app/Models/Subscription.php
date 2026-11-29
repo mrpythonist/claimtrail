@@ -57,6 +57,8 @@ class Subscription extends Model
         'extra_carriers',
         'credit_balance_cents',
         'claims_carryover',
+        'plan_override',
+        'plan_override_reason',
     ];
 
     protected function casts(): array

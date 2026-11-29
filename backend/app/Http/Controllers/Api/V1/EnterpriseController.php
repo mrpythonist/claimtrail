@@ -149,7 +149,9 @@ class EnterpriseController extends Controller
 
         $headers = [];
 
-        if (($validated['target'] ?? LoadTestRun::TARGET_HEALTH) === LoadTestRun::TARGET_SHIPMENTS) {
+        $target = $validated['target'] ?? LoadTestRun::TARGET_HEALTH;
+
+        if (in_array($target, [LoadTestRun::TARGET_SHIPMENTS, LoadTestRun::TARGET_CLAIMS, LoadTestRun::TARGET_FORECASTING], true)) {
             // The synthetic requests run with the caller's own
             // credentials: the same Authorization and
             // organization headers this request carried.
@@ -162,7 +164,7 @@ class EnterpriseController extends Controller
 
         $run = $this->loadTests->run(
             $organization,
-            $validated['target'] ?? LoadTestRun::TARGET_HEALTH,
+            $target,
             $validated['requests'] ?? (int) config('enterprise.load_test.default_requests', 50),
             $validated['name'] ?? null,
             $headers,

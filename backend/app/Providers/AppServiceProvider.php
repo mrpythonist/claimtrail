@@ -18,6 +18,7 @@ use App\Models\EvidenceFile;
 use App\Models\EvidenceRequirement;
 use App\Models\EvidenceTemplate;
 use App\Models\ExportTemplate;
+use App\Models\FeatureFlag;
 use App\Models\Integration;
 use App\Models\Organization;
 use App\Models\OrganizationBranding;
@@ -25,6 +26,9 @@ use App\Models\OrganizationInvitation;
 use App\Models\OrganizationMember;
 use App\Models\PartnerLink;
 use App\Models\ReferralCode;
+use App\Models\ReportBundle;
+use App\Models\ReportDefinition;
+use App\Models\SecurityFinding;
 use App\Models\Shipment;
 use App\Models\ShipmentEvent;
 use App\Models\Workflow;
@@ -136,6 +140,16 @@ class AppServiceProvider extends ServiceProvider
         // configuration records, because they decide which
         // third parties receive organization events.
         Integration::observe(AuditObserver::class);
+
+        // Mature platform (v3.3.0): report definitions and
+        // bundles, feature flags, and security findings are
+        // audited like the other configuration records,
+        // because they decide what reports run, what the
+        // platform shows, and what the audit found.
+        ReportDefinition::observe(AuditObserver::class);
+        ReportBundle::observe(AuditObserver::class);
+        FeatureFlag::observe(AuditObserver::class);
+        SecurityFinding::observe(AuditObserver::class);
 
         // Webhook events (v2.0.2): the observer fires the
         // claim, payment, document, and workflow-run events

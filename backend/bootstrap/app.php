@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AuthenticateApiKey;
 use App\Http\Middleware\CorrelationId;
+use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\ResolveOrganization;
 use App\Http\Middleware\ResponseTime;
 use App\Http\Middleware\SecurityHeaders;
@@ -25,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'organization' => ResolveOrganization::class,
+            'platform-admin' => EnsurePlatformAdmin::class,
             'correlation' => CorrelationId::class,
             'api-key' => AuthenticateApiKey::class,
         ]);

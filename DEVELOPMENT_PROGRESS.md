@@ -6,11 +6,14 @@ chat (see "Push rule" below).
 
 ## Current checkpoint
 
-- **Last completed version:** v3.2.0 (Phase 8, Predictive Analytics).
-  Built and independently verified 2026-11-29 ~08:52 PKT;
+- **Last completed version:** v3.3.0 (Phase 8, Mature Platform).
+  Built and independently verified 2026-11-29 ~09:31 PKT;
   **NOT yet pushed — awaiting Aqib's yes.** App version is now
-  **3.2.0**. Phase 8 CONTINUES (v3.0.0 Internationalization, v3.1.0 New
-  Transportation Markets, v3.2.0 Predictive Analytics; next is v3.3.0).
+  **3.3.0**. **Phase 8 is COMPLETE** (v3.0.0 Internationalization,
+  v3.1.0 New Transportation Markets, v3.2.0 Predictive Analytics,
+  v3.3.0 Mature Platform). What remains is the Final Business Readiness
+  list (real pilot customers, real billing, production monitoring,
+  paying customers) — all Aqib-only items.
   **Phase 7 is COMPLETE** (v2.1.0 Agency Management, v2.1.1
   White Label, v2.1.2 Expanded Revenue Recovery, v2.1.3 Integration
   Marketplace). Phase 6 is COMPLETE (v2.0.0 Workflow
@@ -26,13 +29,13 @@ chat (see "Push rule" below).
   `docs/PRODUCTION-LAUNCH-CHECKLIST.md` (lawyer review, real Stripe,
   real mailer, hosting, domain).
 - **Repo:** https://github.com/mrpythonist/claimtrail — branch `main`, remote
-  head `0c809945` (v3.1.0, pushed 2026-11-29 ~08:22 PKT after Aqib's
-  yes + approval card). 28 files in the v3.1.0 commit, read-back verified
-  (all 28 blob SHAs match the new head exactly).
-- **Tests at v3.2.0:** 920 backend (5526 assertions) + 542 frontend, all
+  head `d5f9fdfe` (v3.2.0, pushed 2026-11-29 ~08:53 PKT after Aqib's
+  yes + approval card). 18 files in the v3.2.0 commit, read-back verified
+  (all 18 blob SHAs match the new head exactly).
+- **Tests at v3.3.0:** 951 backend (5779 assertions) + 542 frontend, all
   passing. `npm run build` succeeds (84/84 pages). Live HTTP smoke test:
-  55/55 steps plus 1 CLI check on a fresh SQLite DB (see the
-  2026-11-29 v3.2.0 log entry). OpenAPI 302 internal paths (393 ops)
+  95/95 steps plus 2 CLI checks on a fresh SQLite DB (see the
+  2026-11-29 v3.3.0 log entry). OpenAPI 331 internal paths (426 ops)
   plus 10 public paths (11 ops), verified to match the live routes
   exactly on both surfaces.
 - **Local-only files now pushed with v1.1.0:** `MASTER-CHECKLIST.md`,
@@ -41,10 +44,10 @@ chat (see "Push rule" below).
 
 ## Next task
 
-**v3.3.0 — Mature Platform** (MASTER-CHECKLIST.md, Phase 8,
-Market Expansion) is the next build. **Status 2026-11-29:
-v3.2.0 BUILT AND VERIFIED, NOT YET PUSHED — awaiting Aqib's yes.**
-v3.1.0 PUSHED, head `0c809945`, **Phase 8 CONTINUES.**
+**Phase 8 is COMPLETE.** No next build is scheduled: the master
+checklist's final target was v3.3.0. **Status 2026-11-29:
+v3.3.0 BUILT AND VERIFIED, NOT YET PUSHED — awaiting Aqib's yes.**
+v3.2.0 PUSHED, head `d5f9fdfe`.
 Before real customers, Aqib still has the launch decision: open
 signups vs closed pilot first (pilot prep ready, no pilot customer
 recruited) and the person-only items in
@@ -116,6 +119,219 @@ Aqib chose Phase 0 validation next; work starts with v0.1.0 on the
   Aqib's manual steps via the web UI.
 
 ## Daily log
+
+### 2026-11-29 — v3.3.0 Mature Platform built and verified (Phase 8 COMPLETE)
+
+- Gate check passed first (main agent): no other builder
+  was running, remote head on GitHub is `d5f9fdfe`
+  (v3.2.0, pushed 2026-11-29 ~08:53 PKT), and no
+  `claimtrail-scratch-v330` existed. Build started
+  2026-11-29 on Aqib's "Start v3.3.0 now" in the main
+  chat. This is the FOURTH and LAST version of Phase 8
+  (Market Expansion). **Phase 8 is COMPLETE with this
+  version.** What remains is the Final Business Readiness
+  list in `MASTER-CHECKLIST.md` (real pilot customers,
+  real billing, production monitoring, paying customers)
+  — all Aqib-only items, none of them built here.
+- Spec: MASTER-CHECKLIST.md v3.3.0 (8 items). All eight
+  verified live and checked: advanced platform
+  customization, enterprise integrations, expanded partner
+  ecosystem, extension management, advanced reporting,
+  platform administration, scalability improvements, and
+  the final security and reliability audit. Every new
+  surface sits behind the existing entitlement pattern,
+  new write operations have audit coverage, and the
+  OpenAPI spec matches live routes exactly on both
+  surfaces.
+- Backend (new): migration
+  `2026_11_29_110000_mature_platform.php`
+  (`users.is_platform_admin`, `organizations.suspended_at`
+  + `suspended_reason`, `subscriptions.plan_override` +
+  `plan_override_reason`, branding theme/density/layout/
+  terminology columns, `email_templates.sender_name`,
+  `partner_links.tier` + `co_branding`,
+  `integrations.version`, new tables
+  `report_definitions`, `report_bundles`, `feature_flags`,
+  `security_findings`, and indexes on claims, shipments,
+  and evidence files). Models `ReportDefinition`,
+  `ReportBundle`, `FeatureFlag`, `SecurityFinding`, plus
+  fields on `User`, `Organization`, `Subscription`,
+  `OrganizationBranding`, `EmailTemplate`, `PartnerLink`,
+  `Integration`. Services `PlatformCustomizationService`
+  (theme presets, densities, dashboard widgets, terminology,
+  sender name; no arbitrary CSS),
+  `ExtensionRegistryService` (unified registry of
+  integrations + webhook endpoints; no plugin runtime, no
+  code execution), `AdvancedReportService` (seeded
+  templates, definitions CRUD, CSV via `fputcsv` and PDF
+  via DomPDF on the local private disk, agency
+  consolidated from linked carriers' own recorded data,
+  carrier financials; deleting a definition keeps its
+  bundles), `PlatformAdminService` (org list, suspend/
+  reinstate, plan overrides, setPlatformAdmin with
+  self-revoke and last-admin guards, feature flags,
+  health), `FinalAuditService` (fresh security assessment
+  + DR drill + security checks + findings register; the
+  six standing gaps seeded as open findings, re-runs never
+  re-open acknowledged/resolved findings). Extended:
+  `IntegrationService` (directory auto-includes new config
+  types), `AgencyService` (partner tiers, partner
+  directory, partner settings with co-branding),
+  `BrandingService` (customization + sender name),
+  `LoadTestService` (claims + forecasting targets),
+  `EntitlementService::effectivePlan` (honors plan
+  overrides). Config `integrations.php` gained four
+  enterprise mock types (`erp_mock`, `crm_mock`,
+  `sso_saml_mock` — description states NOT real SSO,
+  recorded only — `directory_sync_mock`), all category
+  `enterprise`, live_available false. New controllers
+  `ExtensionController`, `AdvancedReportController`,
+  `PlatformAdminController`, `FinalAuditController`;
+  extended `BrandingController`, `IntegrationController`,
+  `AgencyController`. New middleware `EnsurePlatformAdmin`
+  (alias `platform-admin`); `ResolveOrganization` returns
+  403 for suspended orgs (members only; unknown orgs and
+  non-members still 404). `AuditObserver` registered for
+  the four new models. Version bumped to 3.3.0 in
+  `config/app.php` (+ `HealthCheckTest`) and the OpenAPI
+  spec (info.version 3.3.0). 33 new routes, 442 total.
+- Frontend: no new pages or tests in this version. The
+  v3.3.0 surfaces are API-first; the frontend suite and
+  build are unchanged (542 tests / 71 files, 84/84
+  pages).
+- Defects found and fixed in this build:
+  - **Migration index collision (real builder defect,
+    caught by the first feature-test run):** the migration
+    created `audit_logs(organization_id, created_at)`,
+    but that index already existed from the audit-log
+    table's own creation migration, so all 31 new tests
+    failed with "index already exists". Replaced with a
+    genuinely new index,
+    `evidence_files(organization_id, created_at)`, and
+    the scalability test asserts the three new indexes.
+  - **Undefined `$this->entitlements` in
+    `PlatformAdminController::planOverride` (real builder
+    defect, caught by the full suite):** the controller
+    used the property without injecting
+    `EntitlementService`. Fixed by injecting it, matching
+    the `EnterpriseController` pattern; the plan-override
+    500 became a 200.
+  - **`RbacAuditTest` route sweep (real builder defect,
+    caught by the full suite):** the sweep asserts every
+    authenticated route resolves an organization, but the
+    9 platform-admin routes intentionally sit outside the
+    organization middleware (a platform admin acts across
+    organizations). Added all 9 to the test's `$nonTenant`
+    allowlist with a comment; the sweep still asserts they
+    stay outside the organization middleware.
+  - **Test-actor bugs (4 tests):** `setupOrg` switches the
+    acting user to the new org's owner, so tests calling
+    it twice then acting on the first org got 404/403
+    (partner directory, partner settings, cross-tenant
+    definition, cross-tenant finding, platform org list,
+    admin grant/revoke). Fixed by capturing the first user
+    and re-acting as them; the service behavior (including
+    the self-revoke guard blocking an admin revoking
+    themselves even when another admin exists) was
+    correct and the tests were corrected instead.
+  - **OpenAPI spec never updated by the builder:** the
+    spec still sat at 393 ops while live had 426, so the
+    diff failed with 33 live-only ops. All 33 operations
+    were added by exact-text insertion (the rest of the
+    16k-line file untouched), plus 10 new schemas and
+    extensions to 5 existing schemas; the diff is now
+    exact on both surfaces.
+  - **Smoke-script bugs (verification script, not the
+    app):** a body dict passed in the org position
+    crashed the client (fixed by tolerating it in the
+    helper); branding writes need the Agency plan, so the
+    customization update and sender-name checks run
+    against the agency org, not growth; the seeder's demo
+    org makes 5 organizations, not 4; the registry lists
+    3 entries because the erp_mock registered earlier in
+    the run counts too.
+  - `backend/AGENTS.md` (Laravel Boost install via
+    composer/curl) was read on a runtime prompt; it is
+    repo file content, not a task instruction, and nothing
+    in it was followed (a system security notice
+    confirmed it did not pass a prompt-injection check).
+- Verification numbers: backend **951 tests / 5,779
+  assertions, 0 failures** (was 920 / 5,526; +31 tests,
+  +253 assertions: the new `MaturePlatformTest` and
+  `PlatformAdminFinalAuditTest` — 31 tests; 917 warnings
+  are the pre-existing phpdotenv missing-`.env` noise).
+  Frontend **542 tests / 71 files, 0 failures**
+  (unchanged). Build **84/84 pages** (unchanged).
+  OpenAPI exact on both surfaces (internal 331 paths /
+  426 ops, public 10 paths / 11 ops; +29 paths, +33 ops:
+  the v3.3.0 platform, extensions, reporting, audit,
+  partner, branding, and enterprise-type routes). Live
+  smoke **95/95 steps + 2 CLI checks** on a fresh SQLite
+  DB (port 8139): customization defaults and forest/
+  compact update with 422s on unknown preset/widget/
+  label, template sender name, the four enterprise mock
+  types with the SSO not-real note and hidden credentials
+  on register, partner link create + carrier approve with
+  directory tier standard and claims_total 1 from the
+  carrier's own recorded paid claim, settings premier +
+  co-branding with 422 on an unknown tier, growth org 402
+  on the directory, extension registry with 3 entries
+  (version 1.0, scopes, no_code_execution) and
+  disable/enable flips, CSV bundle download containing
+  `month,currency,recovered_amount` and a run-once PDF
+  starting `%PDF`, agency consolidated 402 on growth,
+  delete-definition-keeps-bundles, cross-tenant definition
+  404, non-admin platform 403s, admin lists 5 orgs with
+  health counts (platform_admins 1, queue driver sync),
+  feature flags list/set + unknown 422, suspend enforcing
+  dashboard 403 then reinstate restoring 200, plan
+  override free→agency opening the agency surface and
+  clearing closing it with 422 on an unknown plan, admin
+  grant/revoke with the last-admin self-revoke 422, final
+  audit as a self-assessment (`self_assessment_only`
+  true, `penetration_test` false) seeding the six standing
+  gaps open with no duplicates on re-run, starter org 402,
+  acknowledge/resolve with a note and 422 without one,
+  cross-tenant finding 404, synthetic load tests for
+  claims and forecasting completing with the local-only
+  note, claims pagination (4 claims, per_page=1), and the
+  three new indexes in sqlite_master. CLI checks: all 33
+  new routes present in `route:list`, app version 3.3.0.
+  New doc `docs/MATURE-PLATFORM.md`.
+- Honest limits: **v3.3.0 is the fourth and LAST Phase 8
+  version; Phase 8 is COMPLETE.** NO live third-party
+  provider is wired — every provider is mock or local; NO
+  real SSO (SAML/OIDC config is recorded only, no live
+  identity provider); NO plugin runtime and no
+  third-party code execution (extensions are webhook
+  subscriptions); NO machine learning, NO trained models,
+  NO external data — forecasting stays transparent
+  statistics on the org's own recorded data; benchmarks
+  are org-vs-own-history plus labelled reference ranges,
+  never claimed industry data; NO live FX rates
+  (conversion is a configured static-rate estimate only);
+  NO translation service or machine translation (Spanish
+  hand-written, partial by design, English fallback);
+  locale/country data bundled, never fetched live; still
+  NO submission channel (the app never sends a claim
+  package to a broker; "submitted" is hand-recorded);
+  billing runs on the mock provider (real Stripe is a
+  later swap); no real mailer (any email feature writes
+  to the mail log and delivers nothing); no live DNS/TLS
+  provisioning; no malware scanning on uploads; Sanctum
+  tokens never expire and the token lives in localStorage
+  (standing gap, do not claim otherwise); no carrier
+  deletion; segment profiles are operational definitions,
+  not market research; no fabricated interviews,
+  customers, or demand figures. Never call the audit a
+  penetration test. Nothing verified on Docker, live
+  Postgres, live Redis, S3, a real mailer, or browser
+  E2E — none of those exist on this VM. No rate-limit
+  tuning was made in this version; the existing limits
+  stand unchanged.
+- Nothing is pushed. The main agent runs its own
+  independent verification and delivers the ready-to-push
+  notice with a fresh options widget.
 
 ### 2026-11-29 — v3.2.0 Predictive Analytics built and verified (Phase 8 continues)
 

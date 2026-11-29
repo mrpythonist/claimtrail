@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: ClaimTrail Public API
-  version: 3.2.0
+  version: 3.3.0
   description: >-
     The public REST API for ClaimTrail (v2.0.2): a separate
     surface from the internal API the frontend uses

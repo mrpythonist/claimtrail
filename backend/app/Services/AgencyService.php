@@ -1104,6 +1104,8 @@ class AgencyService
             'carrier_organization_id' => $link->carrier_organization_id,
             'carrier_organization_name' => $link->carrierOrganization?->name,
             'status' => $link->status,
+            'tier' => $link->tier ?? 'standard',
+            'co_branding' => $link->co_branding ?? [],
             'referred_by_code' => $link->referred_by_code,
             'assigned_plan' => $link->assigned_plan,
             'approved_by' => $link->approved_by,
@@ -1113,6 +1115,110 @@ class AgencyService
             'created_at' => $link->created_at?->toIso8601String(),
             'updated_at' => $link->updated_at?->toIso8601String(),
         ];
+    }
+
+    /**
+     * Partner tiers (v3.3.0): a recorded tier on a partner
+     * link. Tiers change nothing about billing or access;
+     * they record how the agency classifies the partner.
+     *
+     * @return array<int, string>
+     */
+    public static function tiers(): array
+    {
+        return ['standard', 'preferred', 'premier'];
+    }
+
+    /**
+     * The in-app partner directory (v3.3.0): every approved
+     * link the caller may see, with the recorded partner
+     * profile (tier, co-branding, since when) and a
+     * performance rollup computed from the linked carrier's
+     * own recorded claims and payments. No real partner
+     * data: every profile is a recorded link.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function partnerDirectory(Organization $agencyOrganization, User $user): array
+    {
+        $links = $this->visibleLinks($agencyOrganization, $user)
+            ->where('status', PartnerLink::STATUS_APPROVED);
+
+        $directory = [];
+
+        foreach ($links as $link) {
+            $carrierOrganization = $link->carrierOrganization;
+
+            if ($carrierOrganization === null) {
+                continue;
+            }
+
+            $directory[] = [
+                'partner_link_id' => $link->getKey(),
+                'carrier' => $this->presentCarrier($carrierOrganization, $link),
+                'tier' => $link->tier ?? 'standard',
+                'co_branding' => $link->co_branding ?? [],
+                'partner_since' => $link->approved_at?->toIso8601String(),
+                'performance' => $this->carrierStats($carrierOrganization),
+            ];
+        }
+
+        return $directory;
+    }
+
+    /**
+     * Update a partner link's recorded tier and
+     * co-branding. Co-branding builds on v2.1.1: it is the
+     * agency's own branding shown alongside the carrier's
+     * on the agency portal — display name, tagline, and
+     * colors, all recorded, rendered in-app only.
+     *
+     * @param  array<string, mixed>  $input
+     */
+    public function updatePartnerSettings(PartnerLink $link, array $input): PartnerLink
+    {
+        if (isset($input['tier']) && ! in_array($input['tier'], self::tiers(), true)) {
+            throw ValidationException::withMessages([
+                'tier' => ['Choose one of: '.implode(', ', self::tiers()).'.'],
+            ]);
+        }
+
+        if (array_key_exists('co_branding', $input)) {
+            $coBranding = $input['co_branding'];
+
+            if (! is_array($coBranding)) {
+                throw ValidationException::withMessages([
+                    'co_branding' => ['Co-branding is a map of display settings.'],
+                ]);
+            }
+
+            foreach ($coBranding as $key => $value) {
+                if (! in_array($key, ['display_name', 'tagline', 'primary_color', 'accent_color'], true)) {
+                    throw ValidationException::withMessages([
+                        'co_branding' => ['Unknown co-branding key: '.$key.'.'],
+                    ]);
+                }
+
+                if (! is_string($value) || trim($value) === '') {
+                    throw ValidationException::withMessages([
+                        'co_branding' => ['Each co-branding value is a non-empty string.'],
+                    ]);
+                }
+            }
+
+            foreach (['primary_color', 'accent_color'] as $colorKey) {
+                if (isset($coBranding[$colorKey]) && ! preg_match('/^#[0-9a-fA-F]{6}$/', $coBranding[$colorKey])) {
+                    throw ValidationException::withMessages([
+                        'co_branding' => [$colorKey.' is a #RRGGBB hex color.'],
+                    ]);
+                }
+            }
+        }
+
+        $link->fill($input);
+        $link->save();
+
+        return $link->fresh();
     }
 
     public function presentCarrier(Organization $carrierOrganization, PartnerLink $link): array

@@ -14,12 +14,16 @@ use App\Models\EvidenceFile;
 use App\Models\EvidenceRequirement;
 use App\Models\EvidenceTemplate;
 use App\Models\ExportTemplate;
+use App\Models\FeatureFlag;
 use App\Models\Integration;
 use App\Models\OrganizationBranding;
 use App\Models\OrganizationInvitation;
 use App\Models\OrganizationMember;
 use App\Models\PartnerLink;
 use App\Models\ReferralCode;
+use App\Models\ReportBundle;
+use App\Models\ReportDefinition;
+use App\Models\SecurityFinding;
 use App\Models\Shipment;
 use App\Models\ShipmentEvent;
 use App\Models\Workflow;
@@ -133,6 +137,18 @@ class AuditObserver
         Integration::class => [
             'provider', 'category', 'name', 'status',
             'events', 'requested_scopes',
+        ],
+        ReportDefinition::class => [
+            'organization_id', 'name', 'type', 'frequency', 'format',
+        ],
+        ReportBundle::class => [
+            'organization_id', 'report_definition_id', 'name', 'format',
+        ],
+        FeatureFlag::class => [
+            'key', 'enabled',
+        ],
+        SecurityFinding::class => [
+            'organization_id', 'finding_id', 'severity', 'status',
         ],
     ];
 

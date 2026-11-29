@@ -8,6 +8,7 @@ use App\Models\Organization;
 use App\Permission;
 use App\Services\BrandingService;
 use App\Services\EntitlementService;
+use App\Services\PlatformCustomizationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -37,6 +38,7 @@ class BrandingController extends Controller
 {
     public function __construct(
         protected BrandingService $branding,
+        protected PlatformCustomizationService $customization,
         protected EntitlementService $entitlements,
     ) {}
 
@@ -122,6 +124,75 @@ class BrandingController extends Controller
 
         return response()->json([
             'data' => $this->branding->presentBranding($branding, $organization),
+        ]);
+    }
+
+    // -- Advanced customization (v3.3.0) -----------------------------------
+
+    /**
+     * The organization's advanced customization: theme
+     * preset, density, dashboard layout, and terminology
+     * labels. Any member may read it, on any plan.
+     */
+    public function showCustomization(Request $request): JsonResponse
+    {
+        $organization = $this->organization($request);
+
+        return response()->json([
+            'data' => $this->customization->customization($organization),
+        ]);
+    }
+
+    /**
+     * Update the theme preset, density, dashboard layout,
+     * or terminology labels. Writes need manage-branding
+     * and the Agency plan, the same as the other branding
+     * writes. No arbitrary CSS is accepted: presets are
+     * recorded names the frontend maps to a palette.
+     */
+    public function updateCustomization(Request $request): JsonResponse
+    {
+        $organization = $this->organization($request);
+        $this->authorizeBranding($organization);
+
+        $validated = $request->validate([
+            'theme_preset' => ['sometimes', 'string', 'in:'.implode(',', PlatformCustomizationService::themePresets())],
+            'density' => ['sometimes', 'string', 'in:'.implode(',', PlatformCustomizationService::densities())],
+            'dashboard_layout' => ['sometimes', 'array', 'max:8'],
+            'dashboard_layout.*' => ['string', 'in:'.implode(',', PlatformCustomizationService::dashboardWidgets())],
+            'terminology' => ['sometimes', 'array'],
+            'terminology.*' => ['string', 'max:60'],
+        ]);
+
+        $branding = $this->customization->update($organization, $validated);
+
+        return response()->json([
+            'data' => $this->branding->presentBranding($branding, $organization),
+        ]);
+    }
+
+    /**
+     * Set the custom sender name on one email template.
+     * The sender name is a display string only: there is
+     * no real mailer, so nothing is ever sent from it.
+     */
+    public function updateTemplateSender(Request $request, EmailTemplate $emailTemplate): JsonResponse
+    {
+        $organization = $this->organization($request);
+        $this->authorizeBranding($organization);
+        $this->assertTemplate($organization, $emailTemplate);
+
+        $validated = $request->validate([
+            'sender_name' => ['sometimes', 'nullable', 'string', 'max:255'],
+        ]);
+
+        $template = $this->customization->updateSenderName(
+            $emailTemplate,
+            $validated['sender_name'] ?? null
+        );
+
+        return response()->json([
+            'data' => $this->branding->presentTemplate($template),
         ]);
     }
 

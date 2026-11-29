@@ -3,6 +3,80 @@
 All notable changes to ClaimTrail are documented here. The format follows
 Keep a Changelog, and the project follows semantic versioning.
 
+## [3.3.0] - 2026-11-29
+
+Phase 8, Market Expansion: mature platform — the LAST
+version of Phase 8, and Phase 8 is COMPLETE with it.
+Advanced platform customization extends the v2.1.1
+white-label system (theme presets default/slate/forest/
+ocean, comfortable/compact density, dashboard layout of
+up to 8 widgets, custom terminology labels for claim
+fields, custom sender name for partner email templates;
+presets are recorded names only, no arbitrary CSS, no
+live DNS/TLS). Enterprise integrations extend the v2.1.3
+directory with four mock enterprise types (ERP-style,
+CRM-style, SSO/SAML as recorded configuration only, and
+directory sync as a mock; every provider marked mock/not
+live, credentials stored encrypted and never returned or
+verified live). The expanded partner ecosystem extends
+v2.1.0 agency features (partner tiers standard/preferred/
+premier, an in-app partner directory of recorded partner
+profiles only, co-branding on agency portals, partner
+performance rollups from linked carriers' own recorded
+data only). Extension management builds on the v2.1.3
+webhook framework (an in-app registry listing installed
+extensions with version, permission scopes, status, and
+per-extension delivery stats; enable/disable flips the
+recorded status; extensions remain webhook subscriptions
+with no plugin runtime and no code execution). Advanced
+reporting adds scheduled report definitions (recorded,
+in-app), exportable CSV/PDF bundles generated from
+recorded data as local files only, cross-org agency
+consolidated reports from linked carriers' own recorded
+data, and report templates; no report is ever emailed.
+Platform administration adds a super-admin surface for
+the single local admin role (organization list, recorded
+suspend/reinstate enforced by the organization
+middleware, plan overrides as recorded decisions on the
+mock billing provider, system health from this instance
+only, feature flags as recorded config). Scalability
+adds bounded local synthetic load-test targets for
+claims and forecasting, pagination on the claims list,
+and three indexes on analytics over recorded data
+(claims, shipments, evidence files); no rate-limit
+tuning was made in this version. The final security and
+reliability audit is a structured self-assessment run
+(fresh security assessment, disaster-recovery drill,
+security checks, findings register) that DOCUMENTS the
+standing gaps with severity — Sanctum tokens never
+expire, token in localStorage, no malware scanning, no
+penetration test, no carrier deletion, no organization
+deletion — and never calls itself a penetration test.
+Honest limits, stated everywhere: NO live third-party
+provider is wired; NO real SSO (SAML/OIDC config is
+recorded only, no live identity provider); NO plugin
+runtime and no third-party code execution; NO machine
+learning, NO trained models, NO external data;
+benchmarks are org-vs-own-history plus labelled
+reference ranges, never claimed industry data; NO live
+FX rates (conversion is a configured static-rate
+estimate only); NO translation service or machine
+translation (Spanish hand-written, partial by design,
+English fallback); still NO submission channel — the
+app never sends a claim package to a broker; billing
+runs on the mock provider; no real mailer; no live
+DNS/TLS provisioning; no malware scanning; Sanctum
+tokens never expire and the token lives in localStorage;
+no carrier deletion; segment profiles are operational
+definitions, not market research; no fabricated
+interviews, customers, or demand figures. Nothing
+verified on Docker, live Postgres, live Redis, S3, a
+real mailer, or browser E2E — none of those exist on
+this VM. What remains is the Final Business Readiness
+list (real pilot customers, real billing, production
+monitoring, paying customers) — all Aqib-only items,
+none of them built here.
+
 ## [3.2.0] - 2026-11-29
 
 Phase 8, Market Expansion: predictive analytics. Seven

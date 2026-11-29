@@ -74,6 +74,35 @@ class IntegrationController extends Controller
     }
 
     /**
+     * The enterprise integration types (v3.3.0): the
+     * enterprise-flavoured mock provider types — ERP, CRM,
+     * SSO/SAML configuration, and directory sync. Every one
+     * is mock or recorded-only: no live provider is
+     * contacted, and the SSO type is NOT real single
+     * sign-on.
+     */
+    public function enterpriseTypes(Request $request): JsonResponse
+    {
+        $organization = $this->organization($request);
+
+        Gate::authorize(Permission::ManageIntegrations->value, $organization);
+
+        $types = collect(IntegrationService::types())
+            ->filter(fn (array $type) => ($type['category'] ?? null) === 'enterprise')
+            ->map(fn (array $type, string $provider) => array_merge(
+                ['provider' => $provider, 'live_available' => false],
+                $type
+            ))
+            ->values()
+            ->all();
+
+        return response()->json([
+            'data' => $types,
+            'note' => 'Every enterprise type is mock or recorded-only. No live provider is contacted; SSO/SAML configuration is recorded only and is not real single sign-on.',
+        ]);
+    }
+
+    /**
      * The developer onboarding guide: steps, scopes, webhook
      * events, and how sandbox keys work.
      */

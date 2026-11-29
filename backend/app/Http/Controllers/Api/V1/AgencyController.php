@@ -168,6 +168,52 @@ class AgencyController extends Controller
     }
 
     /**
+     * The in-app partner directory (v3.3.0): every approved
+     * link the caller may see, with the recorded partner
+     * profile (tier, co-branding, partner since) and a
+     * performance rollup from the linked carrier's own
+     * recorded claims and payments.
+     */
+    public function partnerDirectory(Request $request): JsonResponse
+    {
+        $organization = $this->organization($request);
+        $this->authorizeAgency($organization);
+
+        return response()->json([
+            'data' => $this->agency->partnerDirectory($organization, $request->user()),
+        ]);
+    }
+
+    /**
+     * Update a partner link's recorded tier and co-branding.
+     * Tiers change nothing about billing or access; they
+     * record how the agency classifies the partner.
+     * Co-branding is the agency's own branding shown
+     * alongside the carrier's on the agency portal.
+     */
+    public function updateLinkSettings(Request $request, PartnerLink $partnerLink): JsonResponse
+    {
+        $organization = $this->organization($request);
+        $this->authorizeAgency($organization);
+        $this->assertAgencyLink($organization, $partnerLink);
+
+        $validated = $request->validate([
+            'tier' => ['sometimes', 'string', 'in:'.implode(',', \App\Services\AgencyService::tiers())],
+            'co_branding' => ['sometimes', 'array'],
+            'co_branding.display_name' => ['sometimes', 'string', 'max:120'],
+            'co_branding.tagline' => ['sometimes', 'string', 'max:160'],
+            'co_branding.primary_color' => ['sometimes', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'co_branding.accent_color' => ['sometimes', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
+        ]);
+
+        return response()->json([
+            'data' => $this->agency->presentLink(
+                $this->agency->updatePartnerSettings($partnerLink, $validated)
+            ),
+        ]);
+    }
+
+    /**
      * Suspend an approved link. Suspended links keep their
      * history but grant no access until reactivated.
      */

@@ -209,6 +209,19 @@ class RbacAuditTest extends TestCase
             'api/v1/organizations',
             'api/v1/organizations/{organization}',
             'api/v1/organizations/{organization}/switch',
+            // Platform administration (v3.3.0): the super-admin
+            // surface acts across organizations by design, so
+            // it sits outside the organization middleware and
+            // behind platform-admin instead.
+            'api/v1/platform/organizations',
+            'api/v1/platform/organizations/{organization}',
+            'api/v1/platform/organizations/{organization}/suspend',
+            'api/v1/platform/organizations/{organization}/reinstate',
+            'api/v1/platform/organizations/{organization}/plan-override',
+            'api/v1/platform/health',
+            'api/v1/platform/feature-flags',
+            'api/v1/platform/feature-flags/{key}',
+            'api/v1/platform/users/{user}/admin',
         ];
 
         foreach (Route::getRoutes()->getRoutes() as $route) {

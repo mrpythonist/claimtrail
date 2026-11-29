@@ -19,6 +19,7 @@ class UserResource extends JsonResource
             'name' => $this->name,
             'email' => $this->email,
             'locale' => $this->locale,
+            'is_platform_admin' => (bool) $this->is_platform_admin,
             'email_verified_at' => $this->email_verified_at?->toISOString(),
             'organizations' => OrganizationResource::collection($this->whenLoaded('organizations')),
         ];

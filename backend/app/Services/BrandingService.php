@@ -68,6 +68,10 @@ class BrandingService
             'logo_mime' => $branding->logo_mime,
             'custom_domain' => $branding->custom_domain,
             'custom_domain_status' => $branding->custom_domain !== null ? 'recorded' : null,
+            'theme_preset' => $branding->theme_preset ?? 'default',
+            'density' => $branding->density ?? 'comfortable',
+            'dashboard_layout' => $branding->dashboard_layout ?? PlatformCustomizationService::dashboardWidgets(),
+            'terminology' => $branding->terminology ?? [],
             'created_at' => $branding->created_at?->toIso8601String(),
             'updated_at' => $branding->updated_at?->toIso8601String(),
         ];
@@ -396,6 +400,7 @@ class BrandingService
             'key' => $template->key,
             'label' => config('branding.templates.'.$template->key.'.label', $template->key),
             'subject' => $template->subject,
+            'sender_name' => $template->sender_name,
             'body' => $template->body,
             'active' => (bool) $template->active,
             'placeholders' => config('branding.templates.'.$template->key.'.placeholders', []),

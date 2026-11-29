@@ -9,14 +9,15 @@ use Illuminate\Http\Request;
 use Throwable;
 
 /**
- * Bounded local synthetic load testing (v2.0.3).
+ * Bounded local synthetic load testing (v2.0.3, extended
+ * in v3.3.0 with the claims and forecasting targets).
  *
  * A run dispatches N requests through the HTTP kernel
  * in-process, measures each response, and stores the timing
  * summary. No external service is ever touched: the health
- * target hits the public health endpoint, and the shipments
- * target hits the authenticated shipment list with the
- * caller's own credentials. Requests are capped by
+ * target hits the public health endpoint, and the shipments,
+ * claims, and forecasting targets hit the authenticated lists
+ * with the caller's own credentials. Requests are capped by
  * config/enterprise.php load_test.max_requests, and a run
  * stops early on its first exception only when the kernel
  * itself cannot be reached — per-request failures are counted,
@@ -53,9 +54,12 @@ class LoadTestService
             'started_at' => now(),
         ]);
 
-        $uri = $target === LoadTestRun::TARGET_SHIPMENTS
-            ? '/api/v1/shipments'
-            : '/api/v1/health';
+        $uri = match ($target) {
+            LoadTestRun::TARGET_SHIPMENTS => '/api/v1/shipments',
+            LoadTestRun::TARGET_CLAIMS => '/api/v1/claims',
+            LoadTestRun::TARGET_FORECASTING => '/api/v1/forecasting/recovery',
+            default => '/api/v1/health',
+        };
 
         $kernel = app(Kernel::class);
         $latencies = [];

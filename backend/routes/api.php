@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\Public\V1\PublicApiController;
 use App\Http\Controllers\Api\Public\V1\SandboxController;
 use App\Http\Controllers\Api\V1\AccountingController;
+use App\Http\Controllers\Api\V1\AdvancedReportController;
 use App\Http\Controllers\Api\V1\AgencyController;
 use App\Http\Controllers\Api\V1\AnalyticsController;
 use App\Http\Controllers\Api\V1\AnalyticsEventController;
@@ -34,6 +35,8 @@ use App\Http\Controllers\Api\V1\EvidenceFileController;
 use App\Http\Controllers\Api\V1\EvidenceRequirementController;
 use App\Http\Controllers\Api\V1\EvidenceTemplateController;
 use App\Http\Controllers\Api\V1\ExportTemplateController;
+use App\Http\Controllers\Api\V1\ExtensionController;
+use App\Http\Controllers\Api\V1\FinalAuditController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\ImportMappingController;
 use App\Http\Controllers\Api\V1\ImportRunController;
@@ -53,6 +56,7 @@ use App\Http\Controllers\Api\V1\OrganizationInvitationController;
 use App\Http\Controllers\Api\V1\OrganizationMemberController;
 use App\Http\Controllers\Api\V1\PartnerLinkController;
 use App\Http\Controllers\Api\V1\PasswordResetController;
+use App\Http\Controllers\Api\V1\PlatformAdminController;
 use App\Http\Controllers\Api\V1\PublicPlanController;
 use App\Http\Controllers\Api\V1\ReconciliationController;
 use App\Http\Controllers\Api\V1\RegionalController;
@@ -136,6 +140,27 @@ Route::prefix('v1')->middleware('correlation')->group(function () {
         Route::get('/organizations/{organization}', [OrganizationController::class, 'show']);
         Route::put('/organizations/{organization}', [OrganizationController::class, 'update']);
         Route::post('/organizations/{organization}/switch', [OrganizationController::class, 'switch']);
+
+        // Platform administration (v3.3.0, last version of
+        // Phase 8): the super-admin surface for the single
+        // local admin role. These routes are NOT
+        // tenant-scoped — a platform admin acts across
+        // organizations — so they sit outside the
+        // organization middleware group, behind the
+        // platform-admin middleware. Suspending, reinstating,
+        // and plan overrides are written to the audit log
+        // against the affected organization.
+        Route::middleware('platform-admin')->group(function () {
+            Route::get('/platform/organizations', [PlatformAdminController::class, 'indexOrganizations']);
+            Route::get('/platform/organizations/{organization}', [PlatformAdminController::class, 'showOrganization']);
+            Route::post('/platform/organizations/{organization}/suspend', [PlatformAdminController::class, 'suspend']);
+            Route::post('/platform/organizations/{organization}/reinstate', [PlatformAdminController::class, 'reinstate']);
+            Route::post('/platform/organizations/{organization}/plan-override', [PlatformAdminController::class, 'planOverride']);
+            Route::get('/platform/health', [PlatformAdminController::class, 'health']);
+            Route::get('/platform/feature-flags', [PlatformAdminController::class, 'listFlags']);
+            Route::put('/platform/feature-flags/{key}', [PlatformAdminController::class, 'setFlag']);
+            Route::post('/platform/users/{user}/admin', [PlatformAdminController::class, 'setAdmin']);
+        });
 
         // Tenant-scoped routes. The organization middleware resolves the
         // organization from the X-Organization-Id header and verifies
@@ -267,6 +292,25 @@ Route::prefix('v1')->middleware('correlation')->group(function () {
             Route::get('/reports/summary', [ReportController::class, 'summary']);
             Route::get('/reports/recovery-history', [ReportController::class, 'recoveryHistory']);
             Route::get('/reports/export', [ReportController::class, 'export']);
+
+            // Advanced reporting (v3.3.0, last version of
+            // Phase 8): scheduled report definitions and
+            // exportable report bundles. Reading needs
+            // view-reports; creating, changing, running, and
+            // downloading need export-reports. Everything
+            // needs the reports entitlement (Free refused
+            // with 402). Bundles are local files only: nothing
+            // is emailed.
+            Route::get('/reports/templates', [AdvancedReportController::class, 'templates']);
+            Route::get('/reports/definitions', [AdvancedReportController::class, 'indexDefinitions']);
+            Route::post('/reports/definitions', [AdvancedReportController::class, 'storeDefinition']);
+            Route::get('/reports/definitions/{reportDefinition}', [AdvancedReportController::class, 'showDefinition']);
+            Route::put('/reports/definitions/{reportDefinition}', [AdvancedReportController::class, 'updateDefinition']);
+            Route::delete('/reports/definitions/{reportDefinition}', [AdvancedReportController::class, 'destroyDefinition']);
+            Route::post('/reports/definitions/{reportDefinition}/run', [AdvancedReportController::class, 'runDefinition']);
+            Route::post('/reports/run-once', [AdvancedReportController::class, 'runOnce']);
+            Route::get('/reports/bundles', [AdvancedReportController::class, 'indexBundles']);
+            Route::get('/reports/bundles/{reportBundle}/download', [AdvancedReportController::class, 'downloadBundle']);
 
             // Customization (v1.1.2): custom fields, evidence
             // templates, deadline settings, and export templates.
@@ -680,6 +724,7 @@ Route::prefix('v1')->middleware('correlation')->group(function () {
             // returned, and never verified against a live
             // provider.
             Route::get('/integrations/directory', [IntegrationController::class, 'directory']);
+            Route::get('/integrations/enterprise-types', [IntegrationController::class, 'enterpriseTypes']);
             Route::get('/integrations/onboarding', [IntegrationController::class, 'onboarding']);
             Route::get('/integrations/extension-points', [IntegrationController::class, 'extensionPoints']);
             Route::get('/integrations/permissions', [IntegrationController::class, 'permissions']);
@@ -693,6 +738,18 @@ Route::prefix('v1')->middleware('correlation')->group(function () {
             Route::post('/integrations/{integration}/test', [IntegrationController::class, 'test']);
             Route::get('/integrations/{integration}/deliveries', [IntegrationController::class, 'deliveries']);
             Route::get('/integrations/{integration}/monitoring', [IntegrationController::class, 'monitoringFor']);
+
+            // Extension management (v3.3.0, last version of
+            // Phase 8): the in-app extension registry. An
+            // extension is a registered integration or a
+            // standalone webhook endpoint — nothing else.
+            // There is no plugin runtime and no third-party
+            // code execution: enabling or disabling only
+            // flips the recorded status.
+            Route::get('/extensions', [ExtensionController::class, 'index']);
+            Route::post('/extensions/{kind}/{id}/enable', [ExtensionController::class, 'enable']);
+            Route::post('/extensions/{kind}/{id}/disable', [ExtensionController::class, 'disable']);
+            Route::get('/extensions/{kind}/{id}/deliveries', [ExtensionController::class, 'deliveries']);
             Route::post('/integrations/{integration}/api-key', [IntegrationController::class, 'issueApiKey']);
 
             // Enterprise readiness (v2.0.3): disaster recovery,
@@ -726,6 +783,19 @@ Route::prefix('v1')->middleware('correlation')->group(function () {
             Route::get('/enterprise/assessments', [EnterpriseController::class, 'listAssessments']);
             Route::post('/enterprise/assessments', [EnterpriseController::class, 'generateAssessment']);
 
+            // Final security and reliability audit (v3.3.0,
+            // last version of Phase 8): a structured
+            // self-assessment — a fresh security assessment,
+            // a disaster-recovery drill, the security checks,
+            // and a refresh of the written findings register.
+            // This is NEVER a penetration test: no
+            // penetration test has been run against this
+            // application, and every response says so.
+            Route::post('/enterprise/final-audit', [FinalAuditController::class, 'run']);
+            Route::get('/enterprise/audit-findings', [FinalAuditController::class, 'indexFindings']);
+            Route::post('/enterprise/audit-findings/{securityFinding}/acknowledge', [FinalAuditController::class, 'acknowledge']);
+            Route::post('/enterprise/audit-findings/{securityFinding}/resolve', [FinalAuditController::class, 'resolve']);
+
             // Agency management (v2.1.0): partner links, carrier
             // management, the agency dashboard, consolidated
             // reporting, referral codes, commission rules and
@@ -748,7 +818,9 @@ Route::prefix('v1')->middleware('correlation')->group(function () {
             Route::get('/agency/reports/carrier-financials', [AgencyController::class, 'carrierFinancials']);
             Route::get('/agency/partners', [AgencyController::class, 'listLinks']);
             Route::post('/agency/partners', [AgencyController::class, 'storeLink']);
+            Route::get('/agency/partner-directory', [AgencyController::class, 'partnerDirectory']);
             Route::get('/agency/partners/{partnerLink}', [AgencyController::class, 'showLink']);
+            Route::put('/agency/partners/{partnerLink}/settings', [AgencyController::class, 'updateLinkSettings']);
             Route::post('/agency/partners/{partnerLink}/suspend', [AgencyController::class, 'suspendLink']);
             Route::post('/agency/partners/{partnerLink}/reactivate', [AgencyController::class, 'reactivateLink']);
             Route::post('/agency/partners/{partnerLink}/remove', [AgencyController::class, 'removeLink']);
@@ -783,6 +855,8 @@ Route::prefix('v1')->middleware('correlation')->group(function () {
             Route::put('/branding', [BrandingController::class, 'update']);
             Route::post('/branding/logo', [BrandingController::class, 'uploadLogo']);
             Route::delete('/branding/logo', [BrandingController::class, 'deleteLogo']);
+            Route::get('/branding/customization', [BrandingController::class, 'showCustomization']);
+            Route::put('/branding/customization', [BrandingController::class, 'updateCustomization']);
             Route::get('/branding/email-templates', [BrandingController::class, 'listTemplates']);
             Route::post('/branding/email-templates', [BrandingController::class, 'storeTemplate']);
             Route::get('/branding/email-templates/{emailTemplate}', [BrandingController::class, 'showTemplate']);
@@ -790,6 +864,7 @@ Route::prefix('v1')->middleware('correlation')->group(function () {
             Route::delete('/branding/email-templates/{emailTemplate}', [BrandingController::class, 'destroyTemplate']);
             Route::post('/branding/email-templates/{emailTemplate}/preview', [BrandingController::class, 'previewTemplate']);
             Route::post('/branding/email-templates/{emailTemplate}/send-test', [BrandingController::class, 'sendTestTemplate']);
+            Route::put('/branding/email-templates/{emailTemplate}/sender-name', [BrandingController::class, 'updateTemplateSender']);
         });
     });
 

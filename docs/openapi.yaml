@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: ClaimTrail API
-  version: 3.2.0
+  version: 3.3.0
   description: >
     Multi-tenant transportation revenue recovery API. Milestones 1, 2,
     3, and 4 cover authentication, organizations, members, invitations,
@@ -2943,6 +2943,321 @@ paths:
         "402": { $ref: "#/components/responses/PlanLimitExceeded" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
+  /reports/templates:
+    get:
+      tags: [Reports]
+      summary: List the report templates (any member)
+      description: >-
+        The seeded report templates: recovery history, claims
+        summary, agency consolidated, and carrier financials.
+        Agency templates need the Agency plan to run, but the
+        list itself is open to every member. Templates are
+        recorded definitions: nothing is emailed, and bundles
+        are local files only.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+      responses:
+        "200":
+          description: Report templates
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ReportTemplate"
+        "404": { $ref: "#/components/responses/NotFound" }
+  /reports/definitions:
+    get:
+      tags: [Reports]
+      summary: List scheduled report definitions (requires view-reports)
+      description: >-
+        The organization's recorded report definitions, newest
+        first. A definition is a schedule plus a template: it
+        produces exportable bundles, it never emails anything.
+        Requires view-reports.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        "200":
+          description: Report definitions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ReportDefinition"
+                  meta:
+                    $ref: "#/components/schemas/PaginationMeta"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [Reports]
+      summary: Create a scheduled report definition (requires export-reports)
+      description: >-
+        Record a report definition: a template, a frequency
+        (once, weekly, monthly), and a format (csv or pdf).
+        Agency templates need the Agency plan; every other
+        template needs the reports entitlement, and the Free
+        plan is refused with 402. Requires export-reports.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, type, frequency, format]
+              properties:
+                name: { type: string, maxLength: 255 }
+                type:
+                  type: string
+                  enum: [recovery_history, claims_summary, agency_consolidated, carrier_financials]
+                frequency:
+                  type: string
+                  enum: [once, weekly, monthly]
+                format:
+                  type: string
+                  enum: [csv, pdf]
+                filters:
+                  type: object
+                  description: Optional recorded filters, such as a date range
+      responses:
+        "201":
+          description: Report definition created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ReportDefinition"
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /reports/definitions/{reportDefinition}:
+    get:
+      tags: [Reports]
+      summary: Get one report definition (requires view-reports)
+      description: >-
+        A definition belonging to another organization returns
+        404. Requires view-reports.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: reportDefinition
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Report definition
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ReportDefinition"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [Reports]
+      summary: Update a report definition (requires export-reports)
+      description: >-
+        Rename a definition or change its frequency, format,
+        or filters. The type cannot change after creation.
+        Requires export-reports.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: reportDefinition
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 255 }
+                frequency:
+                  type: string
+                  enum: [once, weekly, monthly]
+                format:
+                  type: string
+                  enum: [csv, pdf]
+                filters:
+                  type: object
+      responses:
+        "200":
+          description: Report definition updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ReportDefinition"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    delete:
+      tags: [Reports]
+      summary: Delete a report definition (requires export-reports)
+      description: >-
+        Removes the definition. Bundles it already produced are
+        kept: deleting a definition never deletes its bundles.
+        Requires export-reports.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: reportDefinition
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Report definition deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /reports/definitions/{reportDefinition}/run:
+    post:
+      tags: [Reports]
+      summary: Run a report definition now (requires export-reports)
+      description: >-
+        Generates a bundle from the organization's own recorded
+        data and stores it as a local file under
+        report-bundles/{organization}. CSV is written with the
+        recorded rows; PDF is rendered locally with DomPDF. No
+        email is sent. Requires export-reports.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: reportDefinition
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "201":
+          description: Report bundle generated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ReportBundle"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /reports/run-once:
+    post:
+      tags: [Reports]
+      summary: Generate a one-off report bundle (requires export-reports)
+      description: >-
+        A single bundle for a template and format, without
+        recording a definition. Agency templates need the
+        Agency plan; the Free plan is refused with 402.
+        Requires export-reports.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, format]
+              properties:
+                type:
+                  type: string
+                  enum: [recovery_history, claims_summary, agency_consolidated, carrier_financials]
+                format:
+                  type: string
+                  enum: [csv, pdf]
+                filters:
+                  type: object
+      responses:
+        "201":
+          description: Report bundle generated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ReportBundle"
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /reports/bundles:
+    get:
+      tags: [Reports]
+      summary: List report bundles (requires view-reports)
+      description: >-
+        The organization's generated bundles, newest first.
+        Bundles are local files on the private disk; the list
+        carries metadata only, never file contents. Requires
+        view-reports.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        "200":
+          description: Report bundles
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ReportBundle"
+                  meta:
+                    $ref: "#/components/schemas/PaginationMeta"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /reports/bundles/{reportBundle}/download:
+    get:
+      tags: [Reports]
+      summary: Download a report bundle (requires view-reports)
+      description: >-
+        Streams the bundle file: text/csv for CSV bundles,
+        application/pdf for PDF bundles. A bundle belonging to
+        another organization returns 404. Requires
+        view-reports.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: reportBundle
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Bundle file
+          content:
+            text/csv:
+              schema: { type: string }
+            application/pdf:
+              schema: { type: string, format: binary }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /health:
     get:
       tags: [Operations]
@@ -9306,6 +9621,34 @@ paths:
                       $ref: "#/components/schemas/IntegrationDirectoryEntry"
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /integrations/enterprise-types:
+    get:
+      tags: [Integrations]
+      summary: List the enterprise integration types
+      description: >-
+        The enterprise-flavoured mock provider types: ERP-style,
+        CRM-style, SSO/SAML as recorded configuration only, and
+        directory sync as a mock. Every type is mock or
+        recorded-only: live_available is always false, and the
+        SSO/SAML type states plainly that it is NOT real single
+        sign-on — there is no live identity provider. Requires
+        manage-integrations.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+      responses:
+        "200":
+          description: Enterprise integration types
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/IntegrationDirectoryEntry"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /integrations/onboarding:
     get:
       tags: [Integrations]
@@ -9830,6 +10173,134 @@ paths:
                       live_available: { type: boolean }
                       message: { type: string }
         "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /extensions:
+    get:
+      tags: [Integrations]
+      summary: List installed extensions (requires manage-integrations)
+      description: >-
+        The in-app extension registry: registered integrations
+        plus standalone webhook endpoints, unified in one list
+        with version, permission scopes, status, and per-extension
+        delivery counts over the last 30 days. Extensions are
+        webhook subscriptions only: there is no plugin runtime,
+        no third-party code execution, and no dynamic loading.
+        Requires manage-integrations.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+      responses:
+        "200":
+          description: Installed extensions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ExtensionRegistryEntry"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /extensions/{kind}/{id}/enable:
+    post:
+      tags: [Integrations]
+      summary: Enable an extension (requires manage-integrations)
+      description: >-
+        Flips the recorded status to active for an integration
+        or a webhook endpoint. kind is integration or
+        webhook-endpoint; anything else returns 404. Requires
+        manage-integrations.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: kind
+          in: path
+          required: true
+          schema: { type: string, enum: [integration, webhook-endpoint] }
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Extension enabled
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ExtensionRegistryEntry"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /extensions/{kind}/{id}/disable:
+    post:
+      tags: [Integrations]
+      summary: Disable an extension (requires manage-integrations)
+      description: >-
+        Flips the recorded status to disabled for an integration
+        or a webhook endpoint. Disabled extensions stop
+        receiving deliveries. kind is integration or
+        webhook-endpoint; anything else returns 404. Requires
+        manage-integrations.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: kind
+          in: path
+          required: true
+          schema: { type: string, enum: [integration, webhook-endpoint] }
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Extension disabled
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ExtensionRegistryEntry"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /extensions/{kind}/{id}/deliveries:
+    get:
+      tags: [Integrations]
+      summary: Per-extension delivery history (requires manage-integrations)
+      description: >-
+        The delivery attempts for one extension over the last 30
+        days. kind is integration or webhook-endpoint; anything
+        else returns 404. Requires manage-integrations.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: kind
+          in: path
+          required: true
+          schema: { type: string, enum: [integration, webhook-endpoint] }
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        "200":
+          description: Extension deliveries
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/WebhookDelivery"
+                  meta:
+                    $ref: "#/components/schemas/PaginationMeta"
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
   /accounting/providers:
@@ -10899,6 +11370,402 @@ paths:
         "402": { $ref: "#/components/responses/PlanLimitExceeded" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /enterprise/final-audit:
+    post:
+      tags: [Enterprise]
+      summary: Run the final security and reliability audit (requires manage-enterprise, Growth plan)
+      description: >-
+        A structured self-assessment run against the codebase and
+        recorded behaviour: a fresh security assessment, a
+        disaster-recovery drill, the security checks, and a
+        refresh of the findings register. The register documents
+        the standing gaps with severity instead of pretending
+        they are fixed. This is a self-assessment everywhere:
+        never a penetration test, never an external audit.
+        Requires manage-enterprise; Free and Starter plans
+        refused with 402.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+      responses:
+        "200":
+          description: Final audit run
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/FinalAuditRun"
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /enterprise/audit-findings:
+    get:
+      tags: [Enterprise]
+      summary: List the audit findings register (requires manage-enterprise)
+      description: >-
+        The findings register: the standing gaps seeded by the
+        final audit (Sanctum tokens never expire, token in
+        localStorage, no malware scanning, no penetration test,
+        no carrier deletion, no organization deletion) plus the
+        unverified items from the security assessment. Re-running
+        the audit never re-opens acknowledged or resolved
+        findings. Requires manage-enterprise.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        "200":
+          description: Audit findings
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SecurityFinding"
+                  meta:
+                    $ref: "#/components/schemas/PaginationMeta"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /enterprise/audit-findings/{securityFinding}/acknowledge:
+    post:
+      tags: [Enterprise]
+      summary: Acknowledge an audit finding (requires manage-enterprise)
+      description: >-
+        Marks a finding acknowledged. A finding belonging to
+        another organization returns 404. Requires
+        manage-enterprise.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: securityFinding
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Finding acknowledged
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/SecurityFinding"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /enterprise/audit-findings/{securityFinding}/resolve:
+    post:
+      tags: [Enterprise]
+      summary: Resolve an audit finding with a note (requires manage-enterprise)
+      description: >-
+        Marks a finding resolved. A resolution note is required:
+        resolving without one is a 422. A finding belonging to
+        another organization returns 404. Requires
+        manage-enterprise.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: securityFinding
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [resolution_note]
+              properties:
+                resolution_note: { type: string, maxLength: 2000 }
+      responses:
+        "200":
+          description: Finding resolved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/SecurityFinding"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /platform/organizations:
+    get:
+      tags: [Platform]
+      summary: List every organization (platform admin only)
+      description: >-
+        The super-admin organization list, newest first, with
+        plan, member count, and suspension state. Platform admins
+        act across organizations and gain no membership in any of
+        them: this surface sits outside the organization
+        middleware, behind platform-admin instead.
+      responses:
+        "200":
+          description: Organizations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PlatformOrganization"
+                  meta:
+                    $ref: "#/components/schemas/PaginationMeta"
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /platform/organizations/{organization}:
+    get:
+      tags: [Platform]
+      summary: Get one organization as the platform surface sees it (platform admin only)
+      description: >-
+        One organization with its effective plan (a plan
+        override wins over the subscription plan), suspension
+        state, and member count. Platform admin only.
+      parameters:
+        - name: organization
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Organization
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PlatformOrganization"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /platform/organizations/{organization}/suspend:
+    post:
+      tags: [Platform]
+      summary: Suspend an organization (platform admin only)
+      description: >-
+        Records a suspension with a reason. From this moment the
+        organization middleware refuses the organization's
+        members with 403. The suspension is written to the audit
+        log against the organization. Platform admin only.
+      parameters:
+        - name: organization
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, maxLength: 255 }
+      responses:
+        "200":
+          description: Organization suspended
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PlatformOrganization"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /platform/organizations/{organization}/reinstate:
+    post:
+      tags: [Platform]
+      summary: Reinstate a suspended organization (platform admin only)
+      description: >-
+        Clears the suspension; the organization's members can
+        use it again. The reinstatement is written to the audit
+        log against the organization. Platform admin only.
+      parameters:
+        - name: organization
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Organization reinstated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PlatformOrganization"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /platform/organizations/{organization}/plan-override:
+    post:
+      tags: [Platform]
+      summary: Record or clear a plan override (platform admin only)
+      description: >-
+        Records a plan override for an organization, or clears
+        it by passing a null plan. The override is a recorded
+        decision on the mock billing provider, not a purchase:
+        the effective plan follows the override while it stands.
+        The override is written to the audit log against the
+        organization. Platform admin only.
+      parameters:
+        - name: organization
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                plan:
+                  type: string
+                  enum: [free, starter, growth, fleet, agency, success_fee]
+                  nullable: true
+                reason: { type: string, maxLength: 255, nullable: true }
+      responses:
+        "200":
+          description: Plan override recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PlatformOrganization"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /platform/health:
+    get:
+      tags: [Platform]
+      summary: System health dashboard (platform admin only)
+      description: >-
+        Health numbers from this instance only: queue depth and
+        driver, local disk and app storage usage, and recorded
+        counts (organizations, users, platform admins,
+        suspended organizations, claims, audit log rows, load
+        test runs, disaster-recovery drills, security
+        assessments) plus per-plan counts. This is not
+        production operations tooling. Platform admin only.
+      responses:
+        "200":
+          description: System health
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PlatformHealth"
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /platform/feature-flags:
+    get:
+      tags: [Platform]
+      summary: List feature flags (platform admin only)
+      description: >-
+        The recorded feature flags: forecasting_v2,
+        agency_self_serve, and maintenance_banner. Flags are
+        recorded configuration: they change what the app shows,
+        they are not a deployment mechanism. Platform admin only.
+      responses:
+        "200":
+          description: Feature flags
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/FeatureFlag"
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /platform/feature-flags/{key}:
+    put:
+      tags: [Platform]
+      summary: Set a feature flag (platform admin only)
+      description: >-
+        Enables or disables one seeded feature flag. An unknown
+        key is a 422. Platform admin only.
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema: { type: string, enum: [forecasting_v2, agency_self_serve, maintenance_banner] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        "200":
+          description: Feature flags
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/FeatureFlag"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /platform/users/{user}/admin:
+    post:
+      tags: [Platform]
+      summary: Grant or revoke platform admin status (platform admin only)
+      description: >-
+        Sets is_platform_admin for one user. A platform admin
+        cannot revoke their own admin status, and the last
+        remaining admin cannot be revoked: both are 422. The
+        change is written to the audit log. Platform admin only.
+      parameters:
+        - name: user
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [is_platform_admin]
+              properties:
+                is_platform_admin: { type: boolean }
+      responses:
+        "200":
+          description: User updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id: { type: integer }
+                      is_platform_admin: { type: boolean }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
   /agency/dashboard:
     get:
       tags: [Agency]
@@ -11321,6 +12188,82 @@ paths:
       responses:
         "200":
           description: Plan assigned
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PartnerLink"
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /agency/partner-directory:
+    get:
+      tags: [Agency]
+      summary: Partner directory (requires manage-agency, Agency plan)
+      description: >-
+        The in-app partner directory: approved links the caller
+        may see, each with its recorded tier, co-branding, and a
+        performance rollup computed from the linked carrier's own
+        recorded claims only. No real partner data: every profile
+        here is a recorded link. Requires manage-agency; plans
+        below Agency refused with 402.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+      responses:
+        "200":
+          description: Partner directory
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PartnerDirectoryEntry"
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /agency/partners/{partnerLink}/settings:
+    put:
+      tags: [Agency]
+      summary: Update a partner link's tier and co-branding (requires manage-agency, Agency plan)
+      description: >-
+        Set the recorded partner tier (standard, preferred, or
+        premier) and the co-branding shown on agency portals:
+        display name, tagline, and hex colors. Co-branding
+        builds on the white-label system; nothing here provisions
+        a domain or sends mail. Requires manage-agency; plans
+        below Agency refused with 402.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: partnerLink
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                tier:
+                  type: string
+                  enum: [standard, preferred, premier]
+                co_branding:
+                  type: object
+                  properties:
+                    display_name: { type: string, maxLength: 255 }
+                    tagline: { type: string, maxLength: 500 }
+                    primary_color: { type: string, pattern: "^#[0-9a-fA-F]{6}$" }
+                    accent_color: { type: string, pattern: "^#[0-9a-fA-F]{6}$" }
+      responses:
+        "200":
+          description: Partner link updated
           content:
             application/json:
               schema:
@@ -12124,6 +13067,127 @@ paths:
         "402": { $ref: "#/components/responses/PlanLimitExceeded" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /branding/customization:
+    get:
+      tags: [WhiteLabel]
+      summary: Get the organization's platform customization (any member, any plan)
+      description: >-
+        The organization's theme preset, density, dashboard
+        layout, and custom terminology labels, with defaults
+        when nothing was ever saved. Reads are open to every
+        member on every plan. css_injection is always false:
+        presets are recorded names only, arbitrary CSS is never
+        accepted or rendered.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+      responses:
+        "200":
+          description: Platform customization
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PlatformCustomization"
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [WhiteLabel]
+      summary: Update the organization's platform customization (requires manage-branding, Agency plan)
+      description: >-
+        Theme preset (default, slate, forest, ocean), density
+        (comfortable or compact), up to 8 unique dashboard
+        widgets, and custom terminology labels for claim fields
+        (claim, shipment, broker, detention, lumper, payment,
+        deadline; each at most 60 characters). No arbitrary CSS:
+        unknown presets, widgets, or label keys are 422.
+        Requires manage-branding; plans below Agency refused
+        with 402.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                theme_preset:
+                  type: string
+                  enum: [default, slate, forest, ocean]
+                density:
+                  type: string
+                  enum: [comfortable, compact]
+                dashboard_layout:
+                  type: array
+                  maxItems: 8
+                  items:
+                    type: string
+                    enum: [recovery_summary, deadlines, claims_by_status, payments, forecast, leakage, anomalies]
+                terminology:
+                  type: object
+                  properties:
+                    claim: { type: string, maxLength: 60 }
+                    shipment: { type: string, maxLength: 60 }
+                    broker: { type: string, maxLength: 60 }
+                    detention: { type: string, maxLength: 60 }
+                    lumper: { type: string, maxLength: 60 }
+                    payment: { type: string, maxLength: 60 }
+                    deadline: { type: string, maxLength: 60 }
+      responses:
+        "200":
+          description: Updated platform customization
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PlatformCustomization"
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /branding/email-templates/{emailTemplate}/sender-name:
+    put:
+      tags: [WhiteLabel]
+      summary: Set a template's sender name (requires manage-branding, Agency plan)
+      description: >-
+        Sets the display sender name for one email template.
+        The sender name is a display string only: it changes
+        nothing about delivery, and there is no real mailer —
+        mail is written to the log and delivered nowhere.
+        Requires manage-branding; plans below Agency refused
+        with 402.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: emailTemplate
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sender_name]
+              properties:
+                sender_name: { type: string, maxLength: 255 }
+      responses:
+        "200":
+          description: Template sender name updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/EmailTemplate"
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
   /branding/email-templates/{emailTemplate}/preview:
     post:
       tags: [WhiteLabel]
@@ -15736,9 +16800,10 @@ components:
         id: { type: string, format: uuid }
         organization_id: { type: string, format: uuid }
         provider: { type: string, enum: [custom_webhook, custom_accounting, custom_tms, custom] }
-        category: { type: string, enum: [webhook, accounting, tms, generic] }
+        category: { type: string, enum: [webhook, accounting, tms, generic, enterprise] }
         name: { type: string }
         status: { type: string, enum: [active, disabled] }
+        version: { type: string }
         capabilities:
           type: array
           items: { type: string }
@@ -15767,7 +16832,7 @@ components:
       properties:
         provider: { type: string }
         label: { type: string }
-        category: { type: string, enum: [accounting, tms, webhook, generic] }
+        category: { type: string, enum: [accounting, tms, webhook, generic, enterprise] }
         kind: { type: string, enum: [built-in, registerable] }
         capabilities:
           type: array
@@ -15891,6 +16956,16 @@ components:
           enum: [pending, approved, suspended, rejected, removed]
         referred_by_code: { type: string, nullable: true }
         assigned_plan: { type: string, nullable: true }
+        tier:
+          type: string
+          enum: [standard, preferred, premier]
+        co_branding:
+          type: object
+          properties:
+            display_name: { type: string, nullable: true }
+            tagline: { type: string, nullable: true }
+            primary_color: { type: string, nullable: true }
+            accent_color: { type: string, nullable: true }
         approved_by: { type: integer, nullable: true }
         approved_at: { type: string, format: date-time, nullable: true }
         created_by: { type: integer, nullable: true }
@@ -16186,6 +17261,13 @@ components:
         background_color: { type: string, example: "#ffffff" }
         custom_domain: { type: string, nullable: true }
         custom_domain_status: { type: string, nullable: true, enum: [recorded] }
+        theme_preset: { type: string, enum: [default, slate, forest, ocean] }
+        density: { type: string, enum: [comfortable, compact] }
+        dashboard_layout:
+          type: array
+          items: { type: string }
+        terminology:
+          type: object
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
     PublicBranding:
@@ -16223,11 +17305,291 @@ components:
         subject: { type: string }
         body: { type: string }
         active: { type: boolean }
+        sender_name: { type: string, nullable: true }
         placeholders:
           type: array
           items: { type: string }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    PlatformCustomization:
+      type: object
+      description: >-
+        One organization's platform customization: a recorded
+        theme preset, density, dashboard layout, and custom
+        terminology labels. Presets are recorded names only:
+        css_injection is always false, arbitrary CSS is never
+        accepted or rendered.
+      properties:
+        theme_preset: { type: string, enum: [default, slate, forest, ocean] }
+        density: { type: string, enum: [comfortable, compact] }
+        dashboard_layout:
+          type: array
+          items:
+            type: string
+            enum: [recovery_summary, deadlines, claims_by_status, payments, forecast, leakage, anomalies]
+        terminology:
+          type: object
+          properties:
+            claim: { type: string }
+            shipment: { type: string }
+            broker: { type: string }
+            detention: { type: string }
+            lumper: { type: string }
+            payment: { type: string }
+            deadline: { type: string }
+        css_injection: { type: boolean, example: false }
+    ReportTemplate:
+      type: object
+      description: >-
+        One seeded report template: the type, its label, what it
+        covers, whether it needs the Agency plan, and the formats
+        it can produce.
+      properties:
+        type:
+          type: string
+          enum: [recovery_history, claims_summary, agency_consolidated, carrier_financials]
+        label: { type: string }
+        description: { type: string }
+        requires_agency: { type: boolean }
+        formats:
+          type: array
+          items:
+            type: string
+            enum: [csv, pdf]
+    ReportDefinition:
+      type: object
+      description: >-
+        A recorded report definition: a template, a frequency,
+        and a format. Definitions produce local bundles; nothing
+        is emailed.
+      properties:
+        id: { type: string, format: uuid }
+        organization_id: { type: string, format: uuid }
+        name: { type: string }
+        type:
+          type: string
+          enum: [recovery_history, claims_summary, agency_consolidated, carrier_financials]
+        frequency:
+          type: string
+          enum: [once, weekly, monthly]
+        format:
+          type: string
+          enum: [csv, pdf]
+        filters:
+          type: object
+        next_run_at: { type: string, format: date-time, nullable: true }
+        last_run_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    ReportBundle:
+      type: object
+      description: >-
+        One generated report bundle: a local file on the private
+        disk, with its format, size, and row count. The file path
+        is never returned: bundles download through their own
+        endpoint.
+      properties:
+        id: { type: string, format: uuid }
+        organization_id: { type: string, format: uuid }
+        report_definition_id: { type: string, format: uuid, nullable: true }
+        name: { type: string }
+        format:
+          type: string
+          enum: [csv, pdf]
+        size_bytes: { type: integer }
+        row_count: { type: integer }
+        created_at: { type: string, format: date-time }
+    ExtensionRegistryEntry:
+      type: object
+      description: >-
+        One installed extension in the unified registry: a
+        registered integration or a standalone webhook endpoint.
+        Extensions are webhook subscriptions only: no plugin
+        runtime, no third-party code execution, and
+        no_code_execution is always true.
+      properties:
+        kind:
+          type: string
+          enum: [integration, webhook-endpoint]
+        id: { type: string, format: uuid }
+        name: { type: string }
+        provider: { type: string }
+        category: { type: string }
+        version: { type: string }
+        status: { type: string, enum: [active, disabled] }
+        scopes:
+          type: array
+          items: { type: string }
+        events:
+          type: array
+          items: { type: string }
+        deliveries:
+          type: object
+          properties:
+            delivered: { type: integer }
+            failed: { type: integer }
+            pending: { type: integer }
+            total: { type: integer }
+        last_delivered_at: { type: string, format: date-time, nullable: true }
+        last_error: { type: string, nullable: true }
+        no_code_execution: { type: boolean, example: true }
+    SecurityFinding:
+      type: object
+      description: >-
+        One entry of the audit findings register: a standing gap
+        or an unverified assessment item, with severity and a
+        lifecycle of open, acknowledged, resolved. Resolving
+        requires a resolution note.
+      properties:
+        id: { type: string, format: uuid }
+        organization_id: { type: string, format: uuid }
+        finding_id: { type: string }
+        label: { type: string }
+        detail: { type: string, nullable: true }
+        severity:
+          type: string
+          enum: [low, medium, high, critical]
+        status:
+          type: string
+          enum: [open, acknowledged, resolved]
+        source: { type: string, nullable: true }
+        resolution_note: { type: string, nullable: true }
+        acknowledged_by: { type: integer, nullable: true }
+        resolved_by: { type: integer, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    FinalAuditRun:
+      type: object
+      description: >-
+        One final audit run: a structured self-assessment, never
+        a penetration test. self_assessment_only is always true
+        and penetration_test is always false.
+      properties:
+        self_assessment_only: { type: boolean, example: true }
+        penetration_test: { type: boolean, example: false }
+        assessment:
+          $ref: "#/components/schemas/SecurityAssessment"
+        disaster_recovery_drill:
+          $ref: "#/components/schemas/DisasterRecoveryDrill"
+        security_checks:
+          type: object
+        findings_count: { type: integer }
+        open_findings: { type: integer }
+    FeatureFlag:
+      type: object
+      description: >-
+        One recorded feature flag. Flags are recorded
+        configuration; they are not a deployment mechanism.
+      properties:
+        key: { type: string }
+        enabled: { type: boolean }
+        description: { type: string }
+        updated_at: { type: string, format: date-time, nullable: true }
+    PlatformOrganization:
+      type: object
+      description: >-
+        One organization as the platform surface sees it: plan,
+        effective plan (a plan override wins over the
+        subscription plan), suspension state, and member count.
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        timezone: { type: string, nullable: true }
+        members_count: { type: integer }
+        plan: { type: string }
+        effective_plan: { type: string }
+        plan_override: { type: string, nullable: true }
+        plan_override_reason: { type: string, nullable: true }
+        suspended_at: { type: string, format: date-time, nullable: true }
+        suspended_reason: { type: string, nullable: true }
+        suspended: { type: boolean }
+        created_at: { type: string, format: date-time }
+    PlatformHealth:
+      type: object
+      description: >-
+        System health from this instance only: queue depth and
+        driver, local disk and app storage usage, and recorded
+        counts plus per-plan counts. This is not production
+        operations tooling.
+      properties:
+        queue:
+          type: object
+          properties:
+            supported: { type: boolean }
+            driver: { type: string }
+            connection: { type: string }
+            queues:
+              type: array
+              items: { type: string }
+            totals:
+              type: object
+              properties:
+                pending: { type: integer }
+                reserved: { type: integer }
+                delayed: { type: integer }
+                failed: { type: integer }
+        storage:
+          type: object
+          properties:
+            path: { type: string }
+            disk_total_bytes: { type: integer }
+            disk_free_bytes: { type: integer }
+            app_storage_bytes: { type: integer }
+            database_bytes: { type: integer }
+        counts:
+          type: object
+          properties:
+            organizations: { type: integer }
+            users: { type: integer }
+            platform_admins: { type: integer }
+            suspended_organizations: { type: integer }
+            claims: { type: integer }
+            audit_log_rows: { type: integer }
+            load_test_runs: { type: integer }
+            disaster_recovery_drills: { type: integer }
+            security_assessments: { type: integer }
+        plans:
+          type: array
+          items:
+            type: object
+            properties:
+              plan: { type: string }
+              organizations: { type: integer }
+        note: { type: string }
+    PartnerDirectoryEntry:
+      type: object
+      description: >-
+        One approved partner in the in-app directory: the link,
+        the carrier, the recorded tier and co-branding, and a
+        performance rollup computed from the linked carrier's own
+        recorded claims only.
+      properties:
+        partner_link_id: { type: string, format: uuid }
+        carrier:
+          $ref: "#/components/schemas/AgencyCarrier"
+        tier:
+          type: string
+          enum: [standard, preferred, premier]
+        co_branding:
+          type: object
+          properties:
+            display_name: { type: string, nullable: true }
+            tagline: { type: string, nullable: true }
+            primary_color: { type: string, nullable: true }
+            accent_color: { type: string, nullable: true }
+        partner_since: { type: string, format: date-time, nullable: true }
+        performance:
+          type: object
+          properties:
+            claims_total: { type: integer }
+            by_status:
+              type: object
+              additionalProperties: { type: integer }
+            totals:
+              type: array
+              items:
+                $ref: "#/components/schemas/MoneyBucket"
     EmailTemplatePreview:
       type: object
       description: >-

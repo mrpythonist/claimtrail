@@ -37,6 +37,8 @@ class PartnerLink extends Model
         'agency_organization_id',
         'carrier_organization_id',
         'status',
+        'tier',
+        'co_branding',
         'referred_by_code',
         'assigned_plan',
         'approved_by',
@@ -48,6 +50,7 @@ class PartnerLink extends Model
     protected function casts(): array
     {
         return [
+            'co_branding' => 'array',
             'approved_at' => 'datetime',
         ];
     }

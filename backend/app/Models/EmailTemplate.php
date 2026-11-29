@@ -31,6 +31,7 @@ class EmailTemplate extends Model
         'partner_link_id',
         'key',
         'subject',
+        'sender_name',
         'body',
         'active',
         'created_by',

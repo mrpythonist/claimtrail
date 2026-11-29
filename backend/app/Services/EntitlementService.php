@@ -62,6 +62,15 @@ class EntitlementService
             return PlanCatalog::FREE;
         }
 
+        // Plan override (v3.3.0): a plan recorded by a
+        // platform admin. The billing provider stays the
+        // mock one; the override is a recorded decision, not
+        // a purchase, and it is cleared by setting it to
+        // null, never by a billing event.
+        if (! empty($subscription->plan_override)) {
+            return $subscription->plan_override;
+        }
+
         return $subscription->plan;
     }
 

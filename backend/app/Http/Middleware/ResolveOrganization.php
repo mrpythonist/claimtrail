@@ -54,6 +54,17 @@ class ResolveOrganization
             return response()->json(['message' => 'Organization not found.'], 404);
         }
 
+        // Suspended organizations (v3.3.0): a platform admin
+        // suspended this organization, so its members get a
+        // 403 until a platform admin reinstates it. The
+        // message says why, unlike the 404 above, because
+        // the member already knows the organization exists.
+        if ($organization->isSuspended()) {
+            return response()->json([
+                'message' => 'This organization is suspended. Contact a platform administrator.',
+            ], 403);
+        }
+
         app(CurrentOrganization::class)->set($organization);
         $request->attributes->set('organization', $organization);
 

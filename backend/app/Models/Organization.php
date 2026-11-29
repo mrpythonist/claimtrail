@@ -15,6 +15,8 @@ class Organization extends Model
         'slug',
         'timezone',
         'settings',
+        'suspended_at',
+        'suspended_reason',
     ];
 
     protected function casts(): array
@@ -22,7 +24,19 @@ class Organization extends Model
         return [
             'settings' => 'array',
             'onboarding_dismissed_at' => 'datetime',
+            'suspended_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Whether the organization is suspended by a platform
+     * admin (v3.3.0). Suspended organizations cannot resolve
+     * through the organization middleware: their members get
+     * a 403 until a platform admin reinstates them.
+     */
+    public function isSuspended(): bool
+    {
+        return $this->suspended_at !== null;
     }
 
     /**

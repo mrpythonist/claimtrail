@@ -42,6 +42,7 @@ class Integration extends Model
         'provider',
         'category',
         'name',
+        'version',
         'status',
         'credentials',
         'settings',

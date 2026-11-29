@@ -32,8 +32,20 @@ class OrganizationBranding extends Model
         'primary_color',
         'accent_color',
         'background_color',
+        'theme_preset',
+        'density',
+        'dashboard_layout',
+        'terminology',
         'custom_domain',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'dashboard_layout' => 'array',
+            'terminology' => 'array',
+        ];
+    }
 
     /**
      * The organization this branding belongs to.
