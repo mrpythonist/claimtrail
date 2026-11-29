@@ -12,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
 class AuthController extends Controller
@@ -117,6 +118,31 @@ class AuthController extends Controller
 
         $user = $request->user();
         $user->update($validated);
+
+        return response()->json([
+            'user' => new UserResource($user->fresh()->load('organizations')),
+        ]);
+    }
+
+    /**
+     * Set the authenticated user's language override (v3.0.0).
+     *
+     * The override wins over the organization's locale wherever
+     * the app renders for this user; sending null clears it and
+     * the user falls back to the organization's locale. This is
+     * a personal preference, like the profile name above it:
+     * it writes no audit row. Only the shipped locales are
+     * accepted; an unknown locale is a 422.
+     */
+    public function updateLocale(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'locale' => ['present', 'nullable', 'string', Rule::in(array_keys(config('regional.locales', [])))],
+        ]);
+
+        $user = $request->user();
+        $user->locale = isset($validated['locale']) ? strtolower($validated['locale']) : null;
+        $user->save();
 
         return response()->json([
             'user' => new UserResource($user->fresh()->load('organizations')),

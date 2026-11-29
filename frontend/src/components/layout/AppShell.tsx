@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/lib/auth";
 import { apiFetch } from "@/lib/api";
+import { effectiveLocale, t } from "@/lib/i18n";
 import { BrandingTheme } from "@/components/layout/BrandingTheme";
 import {
   canManageAgency,
@@ -26,7 +27,8 @@ import type { OnboardingProgress, OrganizationRole } from "@/lib/types";
 type NavSection = "Workspace" | "Insights" | "Settings";
 
 interface NavItem {
-  label: string;
+  /** Translation key for the label (see src/lib/i18n.ts). */
+  labelKey: string;
   href: string;
   section: NavSection;
   /** When set, the item only shows for roles the check passes for. */
@@ -34,36 +36,36 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { label: "Dashboard", href: "/dashboard", section: "Workspace" },
-  { label: "Shipments", href: "/shipments", section: "Workspace" },
-  { label: "Claims", href: "/claims", section: "Workspace" },
-  { label: "Deadlines", href: "/deadlines", section: "Workspace" },
-  { label: "Evidence", href: "/evidence", section: "Workspace" },
-  { label: "Notifications", href: "/notifications", section: "Workspace" },
-  { label: "Email Intake", href: "/email-intake", section: "Workspace" },
-  { label: "Imports", href: "/imports", section: "Workspace" },
-  { label: "TMS Integrations", href: "/tms", section: "Workspace" },
-  { label: "Communications", href: "/communications", section: "Workspace" },
-  { label: "Reconciliation", href: "/reconciliation", section: "Workspace" },
-  { label: "Workflows", href: "/workflows", section: "Workspace", visibleFor: canManageWorkflows },
-  { label: "Document Processing", href: "/documents", section: "Workspace", visibleFor: canManageDocumentProcessing },
-  { label: "Developers", href: "/developers", section: "Workspace", visibleFor: canManageApiKeys },
-  { label: "Enterprise", href: "/enterprise", section: "Workspace", visibleFor: canManageEnterprise },
-  { label: "Agency", href: "/agency", section: "Workspace", visibleFor: canManageAgency },
-  { label: "White Label", href: "/branding", section: "Workspace", visibleFor: canManageBranding },
-  { label: "Support", href: "/support", section: "Workspace" },
-  { label: "Reports", href: "/reports", section: "Insights", visibleFor: canViewReports },
-  { label: "Analytics", href: "/analytics", section: "Insights", visibleFor: canViewAnalytics },
-  { label: "Operational Intelligence", href: "/operations", section: "Insights", visibleFor: canViewAnalytics },
-  { label: "Audit Logs", href: "/audit-logs", section: "Insights", visibleFor: canViewAuditLogs },
-  { label: "Members", href: "/settings/members", section: "Settings" },
-  { label: "Organization", href: "/settings/organization", section: "Settings" },
-  { label: "Evidence Requirements", href: "/settings/evidence-requirements", section: "Settings" },
-  { label: "Customization", href: "/settings/customization", section: "Settings", visibleFor: canManageCustomization },
-  { label: "Operations", href: "/settings/operations", section: "Settings", visibleFor: canViewOperations },
-  { label: "Security", href: "/settings/security", section: "Settings", visibleFor: canViewSecurity },
-  { label: "Billing", href: "/settings/billing", section: "Settings", visibleFor: canManageBilling },
-  { label: "Profile", href: "/settings/profile", section: "Settings" },
+  { labelKey: "nav.dashboard", href: "/dashboard", section: "Workspace" },
+  { labelKey: "nav.shipments", href: "/shipments", section: "Workspace" },
+  { labelKey: "nav.claims", href: "/claims", section: "Workspace" },
+  { labelKey: "nav.deadlines", href: "/deadlines", section: "Workspace" },
+  { labelKey: "nav.evidence", href: "/evidence", section: "Workspace" },
+  { labelKey: "nav.notifications", href: "/notifications", section: "Workspace" },
+  { labelKey: "nav.email_intake", href: "/email-intake", section: "Workspace" },
+  { labelKey: "nav.imports", href: "/imports", section: "Workspace" },
+  { labelKey: "nav.tms_integrations", href: "/tms", section: "Workspace" },
+  { labelKey: "nav.communications", href: "/communications", section: "Workspace" },
+  { labelKey: "nav.reconciliation", href: "/reconciliation", section: "Workspace" },
+  { labelKey: "nav.workflows", href: "/workflows", section: "Workspace", visibleFor: canManageWorkflows },
+  { labelKey: "nav.document_processing", href: "/documents", section: "Workspace", visibleFor: canManageDocumentProcessing },
+  { labelKey: "nav.developers", href: "/developers", section: "Workspace", visibleFor: canManageApiKeys },
+  { labelKey: "nav.enterprise", href: "/enterprise", section: "Workspace", visibleFor: canManageEnterprise },
+  { labelKey: "nav.agency", href: "/agency", section: "Workspace", visibleFor: canManageAgency },
+  { labelKey: "nav.white_label", href: "/branding", section: "Workspace", visibleFor: canManageBranding },
+  { labelKey: "nav.support", href: "/support", section: "Workspace" },
+  { labelKey: "nav.reports", href: "/reports", section: "Insights", visibleFor: canViewReports },
+  { labelKey: "nav.analytics", href: "/analytics", section: "Insights", visibleFor: canViewAnalytics },
+  { labelKey: "nav.operational_intelligence", href: "/operations", section: "Insights", visibleFor: canViewAnalytics },
+  { labelKey: "nav.audit_logs", href: "/audit-logs", section: "Insights", visibleFor: canViewAuditLogs },
+  { labelKey: "nav.members", href: "/settings/members", section: "Settings" },
+  { labelKey: "nav.organization", href: "/settings/organization", section: "Settings" },
+  { labelKey: "nav.evidence_requirements", href: "/settings/evidence-requirements", section: "Settings" },
+  { labelKey: "nav.customization", href: "/settings/customization", section: "Settings", visibleFor: canManageCustomization },
+  { labelKey: "nav.operations", href: "/settings/operations", section: "Settings", visibleFor: canViewOperations },
+  { labelKey: "nav.security", href: "/settings/security", section: "Settings", visibleFor: canViewSecurity },
+  { labelKey: "nav.billing", href: "/settings/billing", section: "Settings", visibleFor: canManageBilling },
+  { labelKey: "nav.profile", href: "/settings/profile", section: "Settings" },
 ];
 
 const NAV_SECTIONS: NavSection[] = ["Workspace", "Insights", "Settings"];
@@ -78,9 +80,16 @@ function SidebarContent({
   showOnboarding: boolean;
 }) {
   const pathname = usePathname();
-  const { organizations, currentOrg, selectOrganization } = useAuth();
+  const { user, organizations, currentOrg, selectOrganization } = useAuth();
   const router = useRouter();
   const myRole = currentOrg?.current_user_role;
+  // The sidebar renders in the user's language: their own
+  // override wins, else the organization's locale (v3.0.0).
+  const orgLocale =
+    typeof currentOrg?.settings?.locale === "string"
+      ? currentOrg.settings.locale
+      : null;
+  const locale = effectiveLocale(user?.locale, orgLocale);
   const visibleItems = NAV_ITEMS.filter(
     (item) => !item.visibleFor || item.visibleFor(myRole),
   );
@@ -105,7 +114,7 @@ function SidebarContent({
           htmlFor="org-switcher"
           className="mb-1 block text-xs font-medium uppercase tracking-wide text-brand-300"
         >
-          Organization
+          {t("nav.organization", locale)}
         </label>
         {organizations.length > 0 ? (
           <select
@@ -146,7 +155,7 @@ function SidebarContent({
             section === "Workspace" && showOnboarding
               ? [
                   {
-                    label: "Onboarding",
+                    labelKey: "nav.onboarding",
                     href: "/onboarding",
                     section: "Workspace" as NavSection,
                   },
@@ -157,7 +166,7 @@ function SidebarContent({
           return (
             <div key={section} className="mt-2 first:mt-0">
               <p className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-brand-400 first:pt-0">
-                {section}
+                {t(`section.${section.toLowerCase()}`, locale)}
               </p>
               <ul className="space-y-1">
                 {sectionItems.map((item) => {
@@ -178,7 +187,7 @@ function SidebarContent({
                             : "text-brand-100 hover:bg-brand-900 hover:text-white"
                         }`}
                       >
-                        {item.label}
+                        {t(item.labelKey, locale)}
                         {showBadge && (
                           <span
                             aria-label={`${unreadCount} unread notifications`}

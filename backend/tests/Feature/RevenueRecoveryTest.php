@@ -196,7 +196,7 @@ class RevenueRecoveryTest extends TestCase
 
     // -- Workflow templates ------------------------------------------------
 
-    public function test_workflow_templates_list_four_built_ins(): void
+    public function test_workflow_templates_list_seven_built_ins(): void
     {
         [$user, $organization] = $this->setupOrg();
 
@@ -206,11 +206,18 @@ class RevenueRecoveryTest extends TestCase
             ->json('data');
 
         $this->assertSame(
-            ['fuel_surcharge_recovery', 'lumper_recovery', 'storage_recovery', 'toll_recovery'],
+            ['eu_detention_documentation', 'fuel_surcharge_recovery', 'lumper_recovery', 'storage_recovery', 'toll_recovery', 'uk_detention_documentation', 'us_detention_documentation'],
             collect($templates)->pluck('key')->sort()->values()->all(),
         );
         $this->assertSame('Lumper', collect($templates)->firstWhere('key', 'lumper_recovery')['claim_category_label']);
         $this->assertFalse(collect($templates)->firstWhere('key', 'lumper_recovery')['installed']);
+        // v3.0.0: the four expense templates keep scope expense;
+        // the three regional templates carry scope regional and
+        // their region, country, and currency.
+        $this->assertSame('expense', collect($templates)->firstWhere('key', 'lumper_recovery')['scope']);
+        $this->assertSame('regional', collect($templates)->firstWhere('key', 'eu_detention_documentation')['scope']);
+        $this->assertSame('EU', collect($templates)->firstWhere('key', 'eu_detention_documentation')['region']);
+        $this->assertSame('EUR', collect($templates)->firstWhere('key', 'eu_detention_documentation')['currency']);
     }
 
     public function test_install_template_creates_a_workflow_and_audits_it(): void

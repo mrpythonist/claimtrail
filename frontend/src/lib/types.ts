@@ -26,6 +26,8 @@ export interface User {
   id: number;
   name: string;
   email: string;
+  /** The user's language override (v3.0.0); null falls back to the org locale. */
+  locale?: string | null;
   email_verified_at: string | null;
   organizations?: Organization[];
 }
@@ -447,7 +449,59 @@ export const DATE_FORMATS: { value: string; label: string }[] = [
   { value: "Y-m-d", label: "2026-11-19 (Y-m-d)" },
   { value: "d/m/Y", label: "19/11/2026 (d/m/Y)" },
   { value: "m/d/Y", label: "11/19/2026 (m/d/Y)" },
+  { value: "d.m.Y", label: "19.11.2026 (d.m.Y)" },
+  { value: "Y/m/d", label: "2026/11/19 (Y/m/d)" },
 ];
+
+export const TIME_FORMATS: { value: string; label: string }[] = [
+  { value: "12h", label: "12-hour (3:30 PM)" },
+  { value: "24h", label: "24-hour (15:30)" },
+];
+
+/** Regional settings (v3.0.0): the resolved values for an organization. */
+export interface RegionalResolved {
+  country: string | null;
+  currency: string;
+  locale: string;
+  date_format: string;
+  time_format: string;
+  timezone: string;
+}
+
+export interface RegionalOptions {
+  currencies: { code: string; name: string; symbol: string; minor_units: number }[];
+  locales: { code: string; label: string }[];
+  countries: { code: string; name: string }[];
+  timezones: string[];
+  date_formats: string[];
+  time_formats: string[];
+}
+
+export interface RegionalShow {
+  resolved: RegionalResolved;
+  sources: Record<string, string>;
+  warnings: string[];
+  options: RegionalOptions;
+  fx_rates: {
+    base: string;
+    as_of: string | null;
+    rates: Record<string, number>;
+    estimate: boolean;
+    note: string;
+  };
+}
+
+export interface RegionalWorkflowTemplate {
+  key: string;
+  name: string;
+  description: string;
+  scope: string;
+  region: string | null;
+  country: string | null;
+  currency: string | null;
+  region_notes: string | null;
+  installed: boolean;
+}
 
 export interface ShipmentEvent {
   id: string;

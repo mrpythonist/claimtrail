@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: ClaimTrail API
-  version: 2.1.3
+  version: 3.0.0
   description: >
     Multi-tenant transportation revenue recovery API. Milestones 1, 2,
     3, and 4 cover authentication, organizations, members, invitations,
@@ -130,7 +130,20 @@ info:
     third-party provider is wired: every provider is mock
     or local, credentials are stored only and never verified
     against a live provider, and webhook delivery follows
-    the existing local HMAC system.
+    the existing local HMAC system. Version 3.0.0 opens
+    Phase 8 with internationalization: per-organization
+    currency, language, country, timezone, and date/time
+    formats; money, number, and datetime formatting under
+    the resolved settings; a display-only currency
+    conversion at configured static rates, labelled an
+    estimate with its as-of date (no live FX feed, paid
+    plans only); English plus hand-written Spanish for the
+    shared/common strings and the new i18n surfaces, with
+    English fallback for anything untranslated; a per-user
+    language override; and three regional detention workflow
+    templates (US, EU, UK) installable through the existing
+    template endpoint. Locale and country data is bundled,
+    never fetched live.
 servers:
   - url: http://localhost:8000/api/v1
     description: Local development
@@ -268,6 +281,37 @@ paths:
               required: [name]
               properties:
                 name: { type: string, maxLength: 255 }
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: "#/components/schemas/User"
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /auth/locale:
+    put:
+      tags: [Auth]
+      summary: Set language override
+      description: >-
+        Set the authenticated user's language override. The
+        override wins over the organization's locale wherever
+        the app renders for this user; sending null clears it
+        and the user falls back to the organization's locale.
+        Only the shipped locales are accepted. A personal
+        preference: it writes no audit row.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [locale]
+              properties:
+                locale: { type: string, enum: [en, es], nullable: true }
       responses:
         "200":
           description: Updated user
@@ -6773,6 +6817,161 @@ paths:
                     $ref: "#/components/schemas/ReconciliationSummary"
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /regional:
+    get:
+      tags: [Regional]
+      summary: Resolved regional settings
+      description: >-
+        The organization's resolved regional settings
+        (currency, language, country, timezone, date and time
+        formats) with the source of each value and any
+        consistency warnings, plus the available options and
+        the configured FX table. Any member may read it.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+      responses:
+        "200":
+          description: Regional settings
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/RegionalShow"
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [Regional]
+      summary: Update regional settings
+      description: >-
+        Update the organization's regional settings. Only the
+        keys sent are changed; sending a key as null clears it
+        so the value falls back to the country or app default.
+        Needs manage-organization; no plan gate, because a
+        timezone or a currency is core configuration. Writes
+        an audit row organization.regional_settings_updated.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                currency: { type: string, enum: [USD, EUR, GBP, CAD, MXN, AUD, JPY, CHF, SEK, PLN, NZD, INR], nullable: true }
+                locale: { type: string, enum: [en, es], nullable: true }
+                country: { type: string, enum: [US, CA, MX, GB, DE, FR, ES, PL, AU, JP, IN, BR], nullable: true }
+                timezone: { type: string, nullable: true }
+                date_format: { type: string, enum: [Y-m-d, d/m/Y, m/d/Y, d.m.Y, Y/m/d], nullable: true }
+                time_format: { type: string, enum: [12h, 24h], nullable: true }
+      responses:
+        "200":
+          description: Updated regional settings
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/RegionalShow"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /regional/convert:
+    post:
+      tags: [Regional]
+      summary: Convert an amount at configured static rates
+      description: >-
+        Convert an amount between two seeded currencies at the
+        configured static rates. Paid plans only (Free refused
+        with 402). The result is an estimate: the rates are
+        hand-configured and the response carries the as-of date
+        and says so. There is no live FX feed.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount, from, to]
+              properties:
+                amount: { type: number, minimum: 0 }
+                from: { type: string, enum: [USD, EUR, GBP, CAD, MXN, AUD, JPY, CHF, SEK, PLN, NZD, INR] }
+                to: { type: string, enum: [USD, EUR, GBP, CAD, MXN, AUD, JPY, CHF, SEK, PLN, NZD, INR] }
+      responses:
+        "200":
+          description: Conversion estimate
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/CurrencyConversion"
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /regional/format:
+    get:
+      tags: [Regional]
+      summary: Format money and a datetime for the organization
+      description: >-
+        Format a money amount and a datetime under the
+        organization's resolved settings. Query: amount,
+        currency (defaults to the resolved currency), datetime
+        (ISO 8601, defaults to now). The datetime renders in
+        the resolved timezone; the ISO value stays UTC. Any
+        member may read it.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: amount
+          in: query
+          schema: { type: number }
+        - name: currency
+          in: query
+          schema: { type: string }
+        - name: datetime
+          in: query
+          schema: { type: string, format: date-time }
+      responses:
+        "200":
+          description: Formatted values
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/RegionalFormat"
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /regional/workflows:
+    get:
+      tags: [Regional]
+      summary: Regional workflow templates
+      description: >-
+        The regional workflow templates: one per region, with
+        whether this organization already installed each one.
+        Installing uses POST /workflows/templates/{key}/install.
+        Any member may read it.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+      responses:
+        "200":
+          description: Regional workflow templates
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/RegionalWorkflowTemplate"
+        "404": { $ref: "#/components/responses/NotFound" }
   /reconciliation/by-category:
     get:
       tags: [Reconciliation]
@@ -11740,6 +11939,7 @@ components:
         id: { type: integer }
         name: { type: string }
         email: { type: string, format: email }
+        locale: { type: string, enum: [en, es], nullable: true, description: "The user's language override; null falls back to the organization's locale" }
         email_verified_at: { type: string, format: date-time, nullable: true }
         organizations:
           type: array
@@ -14343,14 +14543,23 @@ components:
     WorkflowTemplate:
       type: object
       description: >-
-        A built-in expense recovery workflow template: one
-        ready-made workflow per charge category, checked
-        against the claim on creation, with an approval
-        checkpoint before the draft package is prepared.
+        A built-in workflow template: one ready-made workflow
+        per charge category (scope expense) or per region
+        (scope regional), checked against the claim on
+        creation, with an approval checkpoint before the draft
+        package is prepared. Regional templates carry the
+        region, the representative country, the currency
+        amounts are normally recorded in, and notes stating
+        the evidence and notice window.
       properties:
-        key: { type: string, enum: [lumper_recovery, toll_recovery, fuel_surcharge_recovery, storage_recovery] }
+        key: { type: string, enum: [lumper_recovery, toll_recovery, fuel_surcharge_recovery, storage_recovery, us_detention_documentation, eu_detention_documentation, uk_detention_documentation] }
         name: { type: string }
         description: { type: string }
+        scope: { type: string, enum: [expense, regional] }
+        region: { type: string, nullable: true }
+        country: { type: string, nullable: true }
+        currency: { type: string, nullable: true }
+        region_notes: { type: string, nullable: true }
         claim_category:
           $ref: "#/components/schemas/ClaimCategory"
         claim_category_label: { type: string }
@@ -14365,6 +14574,138 @@ components:
           items:
             $ref: "#/components/schemas/WorkflowStep"
         installed: { type: boolean, description: True when an active workflow from this template already exists }
+    RegionalShow:
+      type: object
+      properties:
+        resolved:
+          type: object
+          properties:
+            country: { type: string, nullable: true }
+            currency: { type: string }
+            locale: { type: string }
+            date_format: { type: string }
+            time_format: { type: string, enum: [12h, 24h] }
+            timezone: { type: string }
+        sources:
+          type: object
+          description: "Where each resolved value came from: organization, country, or default"
+          additionalProperties: { type: string }
+        warnings:
+          type: array
+          items: { type: string }
+        options:
+          type: object
+          properties:
+            currencies:
+              type: array
+              items:
+                type: object
+                properties:
+                  code: { type: string }
+                  name: { type: string }
+                  symbol: { type: string }
+                  minor_units: { type: integer }
+            locales:
+              type: array
+              items:
+                type: object
+                properties:
+                  code: { type: string }
+                  label: { type: string }
+                  date_format: { type: string }
+                  time_format: { type: string }
+                  decimal_separator: { type: string }
+                  thousands_separator: { type: string }
+            countries:
+              type: array
+              items:
+                type: object
+                properties:
+                  code: { type: string }
+                  name: { type: string }
+                  default_currency: { type: string }
+                  default_locale: { type: string }
+                  default_timezone: { type: string }
+                  date_format: { type: string }
+                  address_format: { type: string }
+                  phone_format: { type: string }
+            timezones:
+              type: array
+              items: { type: string }
+            date_formats:
+              type: array
+              items: { type: string }
+            time_formats:
+              type: array
+              items: { type: string }
+        fx_rates:
+          type: object
+          properties:
+            base: { type: string }
+            as_of: { type: string, nullable: true }
+            rates:
+              type: object
+              additionalProperties: { type: number }
+            estimate: { type: boolean }
+            note: { type: string }
+    RegionalFormat:
+      type: object
+      properties:
+        amount: { type: number }
+        currency: { type: string }
+        formatted_money: { type: string }
+        formatted_number: { type: string }
+        datetime:
+          type: object
+          properties:
+            iso: { type: string, format: date-time }
+            date: { type: string }
+            time: { type: string }
+            datetime: { type: string }
+            timezone: { type: string }
+        locale: { type: string }
+        timezone: { type: string }
+    CurrencyConversion:
+      type: object
+      description: >-
+        A conversion at the configured static rates. Always an
+        estimate: the rates are hand-configured and the response
+        carries the as-of date. There is no live FX feed.
+      properties:
+        amount: { type: number }
+        from: { type: string }
+        to: { type: string }
+        converted_amount: { type: number }
+        rate: { type: number }
+        base: { type: string }
+        as_of: { type: string, nullable: true }
+        estimate: { type: boolean }
+        note: { type: string }
+    RegionalWorkflowTemplate:
+      type: object
+      properties:
+        key: { type: string, enum: [us_detention_documentation, eu_detention_documentation, uk_detention_documentation] }
+        name: { type: string }
+        description: { type: string }
+        scope: { type: string, enum: [regional] }
+        claim_category:
+          $ref: "#/components/schemas/ClaimCategory"
+        claim_category_label: { type: string }
+        trigger: { type: string }
+        trigger_label: { type: string }
+        conditions:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkflowCondition"
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkflowStep"
+        region: { type: string, nullable: true }
+        country: { type: string, nullable: true }
+        currency: { type: string, nullable: true }
+        region_notes: { type: string, nullable: true }
+        installed: { type: boolean }
     WorkflowRunStep:
       type: object
       properties:

@@ -18,6 +18,7 @@ class UserResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'email' => $this->email,
+            'locale' => $this->locale,
             'email_verified_at' => $this->email_verified_at?->toISOString(),
             'organizations' => OrganizationResource::collection($this->whenLoaded('organizations')),
         ];

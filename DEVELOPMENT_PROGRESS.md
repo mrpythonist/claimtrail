@@ -6,12 +6,13 @@ chat (see "Push rule" below).
 
 ## Current checkpoint
 
-- **Last completed version:** v2.1.3 (Phase 7, Integration
-  Marketplace). Built and independently verified 2026-11-28 ~20:50 PKT;
+- **Last completed version:** v3.0.0 (Phase 8, Internationalization).
+  Built and independently verified 2026-11-29 ~07:47 PKT;
   **NOT yet pushed — awaiting Aqib's yes.** App version is now
-  **2.1.3**. **Phase 7 is COMPLETE** (v2.1.0 Agency Management, v2.1.1
+  **3.0.0**. Phase 8 OPENS (v3.0.0 Internationalization; next is v3.1.0
+  New Transportation Markets). **Phase 7 is COMPLETE** (v2.1.0 Agency Management, v2.1.1
   White Label, v2.1.2 Expanded Revenue Recovery, v2.1.3 Integration
-  Marketplace; next is Phase 8 v3.0.0 Internationalization). Phase 6 is COMPLETE (v2.0.0 Workflow
+  Marketplace). Phase 6 is COMPLETE (v2.0.0 Workflow
   Engine, v2.0.1 AI Document Processing, v2.0.2 API and Integrations,
   and v2.0.3 Enterprise Readiness done). Phase 5 is complete
   (v1.5.0, v1.5.1, v1.5.2). Phase 4 is complete (v1.3.0, v1.3.1,
@@ -24,13 +25,13 @@ chat (see "Push rule" below).
   `docs/PRODUCTION-LAUNCH-CHECKLIST.md` (lawyer review, real Stripe,
   real mailer, hosting, domain).
 - **Repo:** https://github.com/mrpythonist/claimtrail — branch `main`, remote
-  head `88dd3b50` (v2.1.2, pushed 2026-11-28 ~19:46 PKT after Aqib's
-  yes + approval card). 55 files in the v2.1.2 commit, read-back verified
-  (all 55 blob SHAs match the new head exactly).
-- **Tests at v2.1.3:** 867 backend (5152 assertions) + 529 frontend, all
+  head `c8a80181` (v2.1.3, pushed 2026-11-28 ~22:37 PKT after Aqib's
+  yes + approval card). 25 files in the v2.1.3 commit, read-back verified
+  (all 25 blob SHAs match the new head exactly).
+- **Tests at v3.0.0:** 888 backend (5288 assertions) + 534 frontend, all
   passing. `npm run build` succeeds (83/83 pages). Live HTTP smoke test:
-  57/57 steps plus 1 CLI check on a fresh SQLite DB (see the
-  2026-11-28 v2.1.3 log entry). OpenAPI 286 internal paths (376 ops)
+  42/42 steps plus 1 CLI check on a fresh SQLite DB (see the
+  2026-11-29 v3.0.0 log entry). OpenAPI 291 internal paths (382 ops)
   plus 10 public paths (11 ops), verified to match the live routes
   exactly on both surfaces.
 - **Local-only files now pushed with v1.1.0:** `MASTER-CHECKLIST.md`,
@@ -39,10 +40,10 @@ chat (see "Push rule" below).
 
 ## Next task
 
-**v3.0.0 — Internationalization** (MASTER-CHECKLIST.md, Phase 8,
-Market Expansion) is the next build. **Status 2026-11-28:
-v2.1.3 BUILT AND VERIFIED, NOT YET PUSHED — awaiting Aqib's yes.**
-v2.1.2 PUSHED, head `88dd3b50`, **Phase 7 COMPLETE.**
+**v3.1.0 — New Transportation Markets** (MASTER-CHECKLIST.md, Phase 8,
+Market Expansion) is the next build. **Status 2026-11-29:
+v3.0.0 BUILT AND VERIFIED, NOT YET PUSHED — awaiting Aqib's yes.**
+v2.1.3 PUSHED, head `c8a80181`, **Phase 7 COMPLETE.**
 Before real customers, Aqib still has the launch decision: open
 signups vs closed pilot first (pilot prep ready, no pilot customer
 recruited) and the person-only items in
@@ -114,6 +115,141 @@ Aqib chose Phase 0 validation next; work starts with v0.1.0 on the
   Aqib's manual steps via the web UI.
 
 ## Daily log
+
+### 2026-11-29 — v3.0.0 Internationalization built and verified (Phase 8 OPENS)
+
+- Gate check passed first (main agent): no other builder
+  was running, remote head on GitHub is `c8a80181`
+  (v2.1.3, pushed 2026-11-28 ~22:37 PKT), and no
+  `claimtrail-scratch-v300` existed. Build started
+  2026-11-29 on Aqib's "Start v3.0.0 now" in the main
+  chat. This is the FIRST version of Phase 8 (Market
+  Expansion); Phase 7 is COMPLETE with v2.1.3. Next is
+  v3.1.0 New Transportation Markets.
+- Spec: MASTER-CHECKLIST.md v3.0.0 (6 items). All six
+  verified live and checked. Infrastructure, not a full
+  translation of the app.
+- Backend (new): `config/regional.php` (12 currencies
+  with symbols and minor-unit digits; locales `en` and
+  `es`; 12 countries with default currency, locale,
+  timezone, date format, address format, and phone
+  format; 25 IANA timezones; static FX rates vs USD as
+  of 2026-11-29, labelled an estimate). `config/
+  regional-workflows.php` (3 detention templates: US,
+  EU, UK — operational differences only: required
+  evidence, notice windows, currency; no legal claims).
+  `app/Services/RegionalService.php` (resolve with org
+  then country then default precedence, sources, and
+  consistency warnings; `NumberFormatter` money/number
+  formatting with a manual fallback; timezone-aware
+  `formatDateTime`; static-rate convert).
+  `lang/en/regional.php` (complete) and
+  `lang/es/regional.php` (hand-written Spanish; the
+  `nav.operational_intelligence` key is deliberately
+  omitted to prove English fallback).
+  `app/Http/Controllers/Api/V1/RegionalController.php`
+  (`GET`/`PUT /regional`, `GET /regional/format`,
+  `POST /regional/convert`, `GET /regional/workflows`).
+  `AuthController::updateLocale` (`PUT /auth/locale`,
+  per-user override, `present` + nullable validation).
+  Migration
+  `2026_11_29_100000_add_locale_to_users_table.php`.
+  `User` fillable + `UserResource` locale.
+  `WorkflowTemplateService` merges expense + regional
+  templates (scope, region, country, currency,
+  region_notes in presentation). Routes in
+  `routes/api.php`. `EntitlementService::
+  authorizePaidFeature` (Free gets 402 on convert
+  only).
+- Gating decisions: reads open to members; `PUT
+  /regional` needs manage-organization, no plan gate
+  (core config, consistent with the existing
+  org-settings endpoint); convert needs a paid plan
+  (402 on Free); regional template install reuses the
+  existing `POST /workflows/templates/{key}/install`
+  with its manage-workflows + plan gates; `PUT
+  /regional` writes a manual audit row
+  `organization.regional_settings_updated`; user locale
+  writes no audit row (same as a profile name change).
+- Frontend (new): `src/lib/i18n.ts` (en/es dictionaries
+  mirroring the backend keys, `t()` with English
+  fallback, `Intl` money/number/date-time helpers);
+  `src/lib/__tests__/i18n.test.ts` (5 tests);
+  `src/lib/types.ts` (User.locale, Regional types,
+  TIME_FORMATS, DATE_FORMATS extended with `d.m.Y` and
+  `Y/m/d`); `src/components/layout/AppShell.tsx` (nav
+  labels + section headers translated via `labelKey`,
+  user locale override wins over org locale); settings
+  organization page (new Regional settings card:
+  country, currency, locale, timezone, date/time
+  format, warnings shown, `GET`/`PUT /regional`);
+  settings profile page (new Language card, `PUT
+  /auth/locale`, blank = org default).
+- Defects found and fixed in this build:
+  - **Date format lowercased on update (real bug, not
+    a test issue):** `RegionalController::update`
+    lowercased `date_format`, turning `d/m/Y` into
+    `d/m/y` and `Y-m-d` into `y-m-d` (a saved date
+    rendered "26-11-29"). Fixed with a match that only
+    lowercases locale and time_format.
+  - `updateLocale` validation used `required`, which
+    fails on an explicit null — changed to `present`.
+  - Test assertions on JSON whole-number floats (100.0
+    becomes 100, 14950.0 becomes 14950) — switched to
+    loose `assertEquals`.
+  - `RbacAuditTest` route sweep failed on the new
+    `/auth/locale` route — added to the non-tenant
+    allowlist (account-level like `/auth/profile`).
+  - Frontend/ICU difference (not a bug): Node/Chrome
+    ICU 78 renders es-ES money without thousands
+    grouping (`1234,56 €`) while PHP's ICU renders
+    `1.234,56 €`; the implementation defers to `Intl`
+    on each platform, and the frontend test
+    expectations follow the platform output. The 12h
+    hour uses `numeric` so it renders "3:30 PM", not
+    "03:30 PM".
+- Verification numbers: backend **888 tests / 5,288
+  assertions, 0 failures** (was 867 / 5,152; +21 tests,
+  +136 assertions: +120 from the new
+  `backend/tests/Feature/RegionalTest.php` — 21 tests /
+  120 assertions — and +16 from the updated
+  `RbacAuditTest` and `RevenueRecoveryTest`; 854 warnings
+  are the pre-existing phpdotenv missing-`.env` noise).
+  Frontend **534 tests / 71 files, 0 failures** (was
+  529 / 70; +5 tests, +1 file). Build **83/83 pages**
+  (unchanged). OpenAPI exact on both surfaces (internal
+  291/382, public 10/11). Live smoke 42/42 + 1 CLI
+  check on a fresh SQLite DB: country MX seeds
+  MXN/es/d/m/Y, US+EUR warns, same instant renders
+  10:30 AM under America/New_York and 3:30 PM under
+  UTC, Spanish format carries the euro sign and grouped
+  decimal, convert 100 USD to 92 EUR as an estimate,
+  Free org gets 402 on convert, 3 regional templates
+  list and install, user locale set/clear/reject. New
+  doc `docs/INTERNATIONALIZATION.md`.
+- Honest limits: **v3.0.0 opens Phase 8.** NO live FX
+  rates — conversion is a configured static-rate
+  estimate only; NO translation service and NO machine
+  translation — Spanish strings are hand-written,
+  coverage is partial by design with English fallback;
+  locale and country data is bundled, never fetched
+  live. Still NO submission channel (the app never
+  sends a claim package to a broker; "submitted" is
+  hand-recorded); billing runs on the mock provider
+  (real Stripe is a later swap); no real mailer (any
+  email feature writes to the mail log and delivers
+  nothing); no live DNS/TLS provisioning; no malware
+  scanning on uploads; Sanctum tokens never expire and
+  the token lives in localStorage (standing gap); no
+  carrier deletion. No live third-party provider is
+  wired — every provider is mock or local. Nothing
+  verified on Docker, live Postgres, live Redis, S3, a
+  real mailer, or browser E2E — none of those exist on
+  this VM.
+- Nothing is pushed. The main agent runs its own
+  independent verification and delivers the ready-to-push
+  notice, pushing only on Aqib's explicit yes + approval
+  card.
 
 ### 2026-11-28 — v2.1.3 Integration Marketplace built and verified (Phase 7 COMPLETE)
 

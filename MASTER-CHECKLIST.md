@@ -707,12 +707,12 @@ Goal: Build a complete, production-ready, profitable B2B SaaS platform.
 
 ### v3.0.0 — Internationalization
 
-- [ ] Multiple currencies.
-- [ ] Multiple languages.
-- [ ] Timezone support.
-- [ ] Regional date/time formats.
-- [ ] Country-specific settings.
-- [ ] Regional workflows.
+- [x] Multiple currencies.
+- [x] Multiple languages.
+- [x] Timezone support.
+- [x] Regional date/time formats.
+- [x] Country-specific settings.
+- [x] Regional workflows.
 
 ### v3.1.0 — New Transportation Markets
 

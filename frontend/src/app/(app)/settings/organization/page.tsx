@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -9,9 +9,15 @@ import { Input, Select } from "@/components/ui/Input";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { apiFetch, ApiRequestError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { LOCALES, t } from "@/lib/i18n";
 import { canManageOrganization } from "@/lib/permissions";
 import { TIMEZONES } from "@/lib/timezones";
-import { DATE_FORMATS, type Organization } from "@/lib/types";
+import {
+  DATE_FORMATS,
+  TIME_FORMATS,
+  type Organization,
+  type RegionalShow,
+} from "@/lib/types";
 
 function settingsString(
   settings: Record<string, unknown> | null,
@@ -173,6 +179,8 @@ function OrganizationForm({ org }: { org: Organization }) {
         </CardBody>
       </Card>
 
+      <RegionalSettingsForm org={org} />
+
       <Card>
         <CardHeader
           title="Evidence requirements"
@@ -224,6 +232,205 @@ function OrganizationForm({ org }: { org: Organization }) {
         </CardBody>
       </Card>
     </div>
+  );
+}
+
+/**
+ * Regional settings (v3.0.0): currency, language, country,
+ * timezone, and date/time formats. The form loads from
+ * GET /regional and saves to PUT /regional; the resolved
+ * values and any consistency warnings come back with the
+ * response. Only owners and admins can change them.
+ */
+function RegionalSettingsForm({ org }: { org: Organization }) {
+  const { refreshUser } = useAuth();
+  const [data, setData] = useState<RegionalShow | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [country, setCountry] = useState("");
+  const [currency, setCurrency] = useState("USD");
+  const [locale, setLocale] = useState("en");
+  const [timezone, setTimezone] = useState("UTC");
+  const [dateFormat, setDateFormat] = useState("Y-m-d");
+  const [timeFormat, setTimeFormat] = useState("12h");
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const canEdit = canManageOrganization(org.current_user_role);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiFetch<{ data: RegionalShow }>("/regional")
+      .then((response) => {
+        if (cancelled) return;
+        const resolved = response.data.resolved;
+        setData(response.data);
+        setCountry(resolved.country ?? "");
+        setCurrency(resolved.currency);
+        setLocale(resolved.locale);
+        setTimezone(resolved.timezone);
+        setDateFormat(resolved.date_format);
+        setTimeFormat(resolved.time_format);
+      })
+      .catch(() => {
+        if (!cancelled) setError("Could not load regional settings.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    setMessage(null);
+    setSaving(true);
+    try {
+      const response = await apiFetch<{ data: RegionalShow }>("/regional", {
+        method: "PUT",
+        body: {
+          country: country || null,
+          currency,
+          locale,
+          timezone,
+          date_format: dateFormat,
+          time_format: timeFormat,
+        },
+      });
+      setData(response.data);
+      setMessage("Regional settings saved.");
+      await refreshUser();
+    } catch (err) {
+      setError(
+        err instanceof ApiRequestError
+          ? err.message
+          : "Something went wrong. Please try again.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader
+        title={t("regional.title", locale)}
+        description="Currency, language, country, timezone, and how dates and times are shown."
+      />
+      <CardBody>
+        {loading ? (
+          <p className="text-sm text-slate-600">{t("common.loading", locale)}</p>
+        ) : !data ? (
+          <Alert tone="error">{error ?? "Could not load regional settings."}</Alert>
+        ) : (
+          <form onSubmit={handleSubmit} className="max-w-md space-y-4" noValidate>
+            {message && <Alert tone="success">{message}</Alert>}
+            {error && <Alert tone="error">{error}</Alert>}
+            {data.warnings.map((warning) => (
+              <Alert key={warning} tone="info">
+                {warning}
+              </Alert>
+            ))}
+            {!canEdit && (
+              <Alert tone="info">
+                Only owners and admins can change regional settings. Your
+                role is {org.current_user_role?.replace("_", " ") ?? "unknown"}.
+              </Alert>
+            )}
+            <Select
+              id="regional-country"
+              label={t("regional.country", locale)}
+              value={country}
+              onChange={(event) => setCountry(event.target.value)}
+              disabled={!canEdit}
+            >
+              <option value="">No country set</option>
+              {data.options.countries.map((option) => (
+                <option key={option.code} value={option.code}>
+                  {option.name}
+                </option>
+              ))}
+            </Select>
+            <Select
+              id="regional-currency"
+              label={t("regional.currency", locale)}
+              value={currency}
+              onChange={(event) => setCurrency(event.target.value)}
+              disabled={!canEdit}
+            >
+              {data.options.currencies.map((option) => (
+                <option key={option.code} value={option.code}>
+                  {option.code} — {option.name}
+                </option>
+              ))}
+            </Select>
+            <Select
+              id="regional-locale"
+              label={t("regional.locale", locale)}
+              value={locale}
+              onChange={(event) => setLocale(event.target.value)}
+              disabled={!canEdit}
+            >
+              {LOCALES.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+            <Select
+              id="regional-timezone"
+              label={t("regional.timezone", locale)}
+              value={timezone}
+              onChange={(event) => setTimezone(event.target.value)}
+              disabled={!canEdit}
+            >
+              {data.options.timezones.map((tz) => (
+                <option key={tz} value={tz}>
+                  {tz}
+                </option>
+              ))}
+            </Select>
+            <Select
+              id="regional-date-format"
+              label={t("regional.date_format", locale)}
+              value={dateFormat}
+              onChange={(event) => setDateFormat(event.target.value)}
+              disabled={!canEdit}
+            >
+              {DATE_FORMATS.map((format) => (
+                <option key={format.value} value={format.value}>
+                  {format.label}
+                </option>
+              ))}
+            </Select>
+            <Select
+              id="regional-time-format"
+              label={t("regional.time_format", locale)}
+              value={timeFormat}
+              onChange={(event) => setTimeFormat(event.target.value)}
+              disabled={!canEdit}
+            >
+              {TIME_FORMATS.map((format) => (
+                <option key={format.value} value={format.value}>
+                  {format.label}
+                </option>
+              ))}
+            </Select>
+            <p className="text-sm text-slate-500">
+              {t("regional.fallback_note", locale)}
+            </p>
+            {canEdit && (
+              <Button type="submit" loading={saving}>
+                Save regional settings
+              </Button>
+            )}
+          </form>
+        )}
+      </CardBody>
+    </Card>
   );
 }
 

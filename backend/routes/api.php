@@ -54,6 +54,7 @@ use App\Http\Controllers\Api\V1\PartnerLinkController;
 use App\Http\Controllers\Api\V1\PasswordResetController;
 use App\Http\Controllers\Api\V1\PublicPlanController;
 use App\Http\Controllers\Api\V1\ReconciliationController;
+use App\Http\Controllers\Api\V1\RegionalController;
 use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\RetentionController;
 use App\Http\Controllers\Api\V1\SavedViewController;
@@ -108,6 +109,7 @@ Route::prefix('v1')->middleware('correlation')->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout']);
         Route::get('/auth/me', [AuthController::class, 'me']);
         Route::put('/auth/profile', [AuthController::class, 'updateProfile']);
+        Route::put('/auth/locale', [AuthController::class, 'updateLocale']);
         Route::put('/auth/password', [AuthController::class, 'updatePassword']);
         Route::post('/email/verification-notification', [EmailVerificationController::class, 'resend'])
             ->middleware('throttle:3,1');
@@ -141,6 +143,16 @@ Route::prefix('v1')->middleware('correlation')->group(function () {
 
             Route::get('/onboarding', [OnboardingController::class, 'show']);
             Route::post('/onboarding/dismiss', [OnboardingController::class, 'dismiss']);
+
+            // Regional settings (v3.0.0): currency, language,
+            // country, timezone, and date/time formats for the
+            // organization, plus the formatting and conversion
+            // helpers and the regional workflow templates.
+            Route::get('/regional', [RegionalController::class, 'show']);
+            Route::put('/regional', [RegionalController::class, 'update']);
+            Route::get('/regional/format', [RegionalController::class, 'format']);
+            Route::post('/regional/convert', [RegionalController::class, 'convert']);
+            Route::get('/regional/workflows', [RegionalController::class, 'workflows']);
 
             Route::get('/saved-views', [SavedViewController::class, 'index']);
             Route::post('/saved-views', [SavedViewController::class, 'store']);

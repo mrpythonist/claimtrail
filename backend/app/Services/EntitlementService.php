@@ -467,6 +467,43 @@ class EntitlementService
     }
 
     /**
+     * Refuse a paid-only feature on the Free plan (v3.0.0).
+     *
+     * Some surfaces are core configuration and stay open to
+     * every plan (regional settings themselves, like the
+     * timezone and default currency before them). The extras
+     * built on top — currency conversion estimates — are paid
+     * features: a Free organization gets a 402 naming the
+     * cheapest plan that includes them, which is the same
+     * upgrade the reports gate suggests.
+     *
+     * @throws EntitlementExceededException
+     */
+    public function authorizePaidFeature(Organization $organization, string $resource, string $message): void
+    {
+        $limits = $this->limits($organization);
+
+        if ($limits['plan'] !== PlanCatalog::FREE) {
+            return;
+        }
+
+        $upgrade = $this->nextPlanFor('reports', $organization);
+
+        throw new EntitlementExceededException(
+            $resource,
+            null,
+            0,
+            $limits['plan'],
+            $upgrade['key'] ?? null,
+            $upgrade['name'] ?? null,
+            $message
+                .($upgrade !== null
+                    ? ' Upgrade to '.$upgrade['name'].' to use it.'
+                    : ''),
+        );
+    }
+
+    /**
      * Refuse public API access on the Free plan. A Free
      * organization may not create API keys, call the public
      * API, or manage webhook and accounting integrations.

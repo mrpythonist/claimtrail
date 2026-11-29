@@ -5,11 +5,12 @@ import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
-import { Input } from "@/components/ui/Input";
+import { Input, Select } from "@/components/ui/Input";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { NotificationPreferences } from "@/components/settings/NotificationPreferences";
 import { apiFetch, ApiRequestError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { LOCALES, t } from "@/lib/i18n";
 import type { FieldErrors } from "@/lib/validation";
 
 export default function ProfilePage() {
@@ -31,6 +32,37 @@ export default function ProfilePage() {
 
   const [resendMessage, setResendMessage] = useState<string | null>(null);
   const [resending, setResending] = useState(false);
+
+  // Language override (v3.0.0): the user's own language. Blank
+  // means the organization's language.
+  const [locale, setLocale] = useState(user?.locale ?? "");
+  const [localeMessage, setLocaleMessage] = useState<string | null>(null);
+  const [localeError, setLocaleError] = useState<string | null>(null);
+  const [savingLocale, setSavingLocale] = useState(false);
+
+  async function handleLocaleSubmit(event: FormEvent) {
+    event.preventDefault();
+    setLocaleError(null);
+    setLocaleMessage(null);
+    setSavingLocale(true);
+    try {
+      await apiFetch("/auth/locale", {
+        method: "PUT",
+        body: { locale: locale || null },
+        withOrg: false,
+      });
+      setLocaleMessage("Language saved.");
+      await refreshUser();
+    } catch (err) {
+      setLocaleError(
+        err instanceof ApiRequestError
+          ? err.message
+          : "Something went wrong. Please try again.",
+      );
+    } finally {
+      setSavingLocale(false);
+    }
+  }
 
   if (!user) {
     return null;
@@ -192,6 +224,42 @@ export default function ProfilePage() {
               </div>
               <Button type="submit" loading={savingProfile}>
                 Save profile
+              </Button>
+            </form>
+          </CardBody>
+        </Card>
+
+        <Card>
+          <CardHeader
+            title={t("regional.locale", locale || undefined)}
+            description="Your own language. Blank means the organization's language."
+          />
+          <CardBody>
+            <form
+              onSubmit={handleLocaleSubmit}
+              className="max-w-md space-y-4"
+              noValidate
+            >
+              {localeMessage && <Alert tone="success">{localeMessage}</Alert>}
+              {localeError && <Alert tone="error">{localeError}</Alert>}
+              <Select
+                id="profile-locale"
+                label={t("regional.locale", locale || undefined)}
+                value={locale}
+                onChange={(event) => setLocale(event.target.value)}
+              >
+                <option value="">Use organization default</option>
+                {LOCALES.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+              <p className="text-sm text-slate-500">
+                {t("regional.fallback_note", locale || undefined)}
+              </p>
+              <Button type="submit" loading={savingLocale}>
+                Save language
               </Button>
             </form>
           </CardBody>

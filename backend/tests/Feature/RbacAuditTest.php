@@ -196,6 +196,7 @@ class RbacAuditTest extends TestCase
             'api/v1/auth/logout',
             'api/v1/auth/me',
             'api/v1/auth/profile',
+            'api/v1/auth/locale',
             'api/v1/auth/password',
             'api/v1/email/verification-notification',
             'api/v1/invitations/accept',

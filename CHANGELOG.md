@@ -3,6 +3,41 @@
 All notable changes to ClaimTrail are documented here. The format follows
 Keep a Changelog, and the project follows semantic versioning.
 
+## [3.0.0] - 2026-11-29
+
+Phase 8, Market Expansion (the FIRST version of Phase
+8): internationalization. Per-organization currency,
+language, country, timezone, and date/time formats,
+with money, number, and datetime formatting under the
+resolved settings; a display-only currency conversion
+at configured static rates, labelled an estimate with
+its as-of date (no live FX feed, paid plans only);
+English plus hand-written Spanish for the shared/common
+strings and the new i18n surfaces, with English
+fallback for anything untranslated; a per-user language
+override; and three regional detention workflow
+templates (US, EU, UK) installable through the existing
+template endpoint, differing only in operational fields
+the app already models (required evidence, notice
+windows, currency). Honest limits, stated everywhere:
+NO live FX rates — conversion is a configured
+static-rate estimate only; NO translation service and
+NO machine translation — Spanish strings are
+hand-written, coverage is partial by design with
+English fallback; locale and country data is bundled,
+never fetched live; nothing here submits a claim package
+to a broker — "submitted" stays hand-recorded; billing
+still runs on the mock provider; there is no real
+mailer, no live DNS/TLS provisioning, and no malware
+scanning on uploads; Sanctum tokens never expire and
+the token lives in localStorage (standing gap); no
+carrier deletion; no live third-party provider is wired.
+App version bumped to 3.0.0; OpenAPI at 291 paths (286 +
+5 new paths, 382 operations) for the internal surface
+and 10 paths (11 operations, unchanged) for the public
+surface, verified to match the live routes exactly on
+both surfaces.
+
 ## [2.1.3] - 2026-11-28
 
 Phase 7, Partner Ecosystem (the last version of Phase 7 —

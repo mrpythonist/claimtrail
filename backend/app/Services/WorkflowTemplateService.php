@@ -10,10 +10,12 @@ use App\WorkflowTrigger;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Built-in expense recovery workflow templates (v2.1.2).
+ * Built-in workflow templates (v2.1.2 expense recovery,
+ * v3.0.0 regional).
  *
- * A template is a ready-made workflow for one charge
- * category, defined in config/expense-workflows.php. Installing
+ * A template is a ready-made workflow, defined in
+ * config/expense-workflows.php (one per charge category) or
+ * config/regional-workflows.php (one per region). Installing
  * one creates an ordinary workflow the organization can then
  * edit, deactivate, or delete like any other: the template is
  * only a starting point. An organization installs a template
@@ -34,7 +36,27 @@ class WorkflowTemplateService
         $templates = [];
 
         foreach (config('expense-workflows', []) as $key => $template) {
-            $templates[] = $this->present($key, $template);
+            $templates[] = $this->present($key, $template, 'expense');
+        }
+
+        foreach (config('regional-workflows', []) as $key => $template) {
+            $templates[] = $this->present($key, $template, 'regional');
+        }
+
+        return $templates;
+    }
+
+    /**
+     * Every regional template, enriched with labels.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function regionalTemplates(): array
+    {
+        $templates = [];
+
+        foreach (config('regional-workflows', []) as $key => $template) {
+            $templates[] = $this->present($key, $template, 'regional');
         }
 
         return $templates;
@@ -50,11 +72,17 @@ class WorkflowTemplateService
     {
         $template = config('expense-workflows.'.$key);
 
-        if ($template === null) {
-            return null;
+        if (is_array($template)) {
+            return $this->present($key, $template, 'expense');
         }
 
-        return $this->present($key, $template);
+        $template = config('regional-workflows.'.$key);
+
+        if (is_array($template)) {
+            return $this->present($key, $template, 'regional');
+        }
+
+        return null;
     }
 
     /**
@@ -65,6 +93,12 @@ class WorkflowTemplateService
     public function definition(string $key): ?array
     {
         $template = config('expense-workflows.'.$key);
+
+        if (is_array($template)) {
+            return $template;
+        }
+
+        $template = config('regional-workflows.'.$key);
 
         return is_array($template) ? $template : null;
     }
@@ -133,15 +167,16 @@ class WorkflowTemplateService
      *
      * @return array<string, mixed>
      */
-    protected function present(string $key, array $template): array
+    protected function present(string $key, array $template, string $scope = 'expense'): array
     {
         $category = ClaimCategory::tryFrom((string) ($template['claim_category'] ?? ''));
         $trigger = WorkflowTrigger::tryFrom((string) ($template['trigger'] ?? ''));
 
-        return [
+        $presented = [
             'key' => $key,
             'name' => $template['name'],
             'description' => $template['description'],
+            'scope' => $scope,
             'claim_category' => $template['claim_category'],
             'claim_category_label' => $category?->label() ?? $template['claim_category'],
             'trigger' => $template['trigger'],
@@ -149,5 +184,19 @@ class WorkflowTemplateService
             'conditions' => $template['conditions'] ?? [],
             'steps' => $template['steps'] ?? [],
         ];
+
+        // Regional templates carry the region they belong to
+        // and the operational differences that make them
+        // regional: the representative country, the currency
+        // amounts are normally recorded in, and the notes
+        // stating the evidence and notice window.
+        if ($scope === 'regional') {
+            $presented['region'] = $template['region'] ?? null;
+            $presented['country'] = $template['country'] ?? null;
+            $presented['currency'] = $template['currency'] ?? null;
+            $presented['region_notes'] = $template['region_notes'] ?? null;
+        }
+
+        return $presented;
     }
 }
