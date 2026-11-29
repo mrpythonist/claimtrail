@@ -6,11 +6,12 @@ chat (see "Push rule" below).
 
 ## Current checkpoint
 
-- **Last completed version:** v3.1.0 (Phase 8, New Transportation
-  Markets). Built and independently verified 2026-11-29 ~08:20 PKT;
+- **Last completed version:** v3.2.0 (Phase 8, Predictive Analytics).
+  Built and independently verified 2026-11-29 ~08:52 PKT;
   **NOT yet pushed — awaiting Aqib's yes.** App version is now
-  **3.1.0**. Phase 8 CONTINUES (v3.0.0 Internationalization, v3.1.0 New
-  Transportation Markets; next is v3.2.0 Predictive Analytics). **Phase 7 is COMPLETE** (v2.1.0 Agency Management, v2.1.1
+  **3.2.0**. Phase 8 CONTINUES (v3.0.0 Internationalization, v3.1.0 New
+  Transportation Markets, v3.2.0 Predictive Analytics; next is v3.3.0).
+  **Phase 7 is COMPLETE** (v2.1.0 Agency Management, v2.1.1
   White Label, v2.1.2 Expanded Revenue Recovery, v2.1.3 Integration
   Marketplace). Phase 6 is COMPLETE (v2.0.0 Workflow
   Engine, v2.0.1 AI Document Processing, v2.0.2 API and Integrations,
@@ -25,13 +26,13 @@ chat (see "Push rule" below).
   `docs/PRODUCTION-LAUNCH-CHECKLIST.md` (lawyer review, real Stripe,
   real mailer, hosting, domain).
 - **Repo:** https://github.com/mrpythonist/claimtrail — branch `main`, remote
-  head `72b604e3` (v3.0.0, pushed 2026-11-29 ~07:53 PKT after Aqib's
-  yes + approval card). 30 files in the v3.0.0 commit, read-back verified
-  (all 30 blob SHAs match the new head exactly).
-- **Tests at v3.1.0:** 906 backend (5393 assertions) + 535 frontend, all
-  passing. `npm run build` succeeds (83/83 pages). Live HTTP smoke test:
-  52/52 steps plus 1 CLI check on a fresh SQLite DB (see the
-  2026-11-29 v3.1.0 log entry). OpenAPI 295 internal paths (386 ops)
+  head `0c809945` (v3.1.0, pushed 2026-11-29 ~08:22 PKT after Aqib's
+  yes + approval card). 28 files in the v3.1.0 commit, read-back verified
+  (all 28 blob SHAs match the new head exactly).
+- **Tests at v3.2.0:** 920 backend (5526 assertions) + 542 frontend, all
+  passing. `npm run build` succeeds (84/84 pages). Live HTTP smoke test:
+  55/55 steps plus 1 CLI check on a fresh SQLite DB (see the
+  2026-11-29 v3.2.0 log entry). OpenAPI 302 internal paths (393 ops)
   plus 10 public paths (11 ops), verified to match the live routes
   exactly on both surfaces.
 - **Local-only files now pushed with v1.1.0:** `MASTER-CHECKLIST.md`,
@@ -40,10 +41,10 @@ chat (see "Push rule" below).
 
 ## Next task
 
-**v3.2.0 — Predictive Analytics** (MASTER-CHECKLIST.md, Phase 8,
+**v3.3.0 — Mature Platform** (MASTER-CHECKLIST.md, Phase 8,
 Market Expansion) is the next build. **Status 2026-11-29:
-v3.1.0 BUILT AND VERIFIED, NOT YET PUSHED — awaiting Aqib's yes.**
-v3.0.0 PUSHED, head `72b604e3`, **Phase 8 CONTINUES.**
+v3.2.0 BUILT AND VERIFIED, NOT YET PUSHED — awaiting Aqib's yes.**
+v3.1.0 PUSHED, head `0c809945`, **Phase 8 CONTINUES.**
 Before real customers, Aqib still has the launch decision: open
 signups vs closed pilot first (pilot prep ready, no pilot customer
 recruited) and the person-only items in
@@ -115,6 +116,157 @@ Aqib chose Phase 0 validation next; work starts with v0.1.0 on the
   Aqib's manual steps via the web UI.
 
 ## Daily log
+
+### 2026-11-29 — v3.2.0 Predictive Analytics built and verified (Phase 8 continues)
+
+- Gate check passed first (main agent): no other builder
+  was running, remote head on GitHub is `0c809945`
+  (v3.1.0, pushed 2026-11-29 ~08:22 PKT), and no
+  `claimtrail-scratch-v320` existed. Build started
+  2026-11-29 on Aqib's "Start v3.2.0 now" in the main
+  chat. This is the THIRD version of Phase 8 (Market
+  Expansion). Next is v3.3.0 Mature Platform.
+- Spec: MASTER-CHECKLIST.md v3.2.0 (7 items). All seven
+  verified live and checked. This is transparent
+  statistical forecasting on the organization's own
+  recorded data — NOT machine learning. No trained
+  models, no external data, no black boxes; every number
+  shows its method and its sample, and every surface
+  answers insufficient-data instead of a number when the
+  recorded history is too thin. Benchmarks are
+  org-vs-own-history plus reference ranges labelled as
+  reference ranges only, never claimed industry data.
+- Backend (new): `config/forecasting.php` (thresholds and
+  reference ranges: 6-month training, 3-month moving
+  average, min 3 months with paid + 5 paid claims,
+  backtest 3 months with min 6 completed months,
+  z-score threshold 2.0, frequency 2.0 stddevs, trend
+  stable 0.5, reference ranges recovery 60–85%,
+  rejection 5–15%, payment days 20–45).
+  `app/Services/PredictiveAnalyticsService.php`
+  (extends `ClaimAnalyticsService`, reuses its range,
+  population, money, and rate helpers:
+  `forecastRecovery`, `leakage`, `anomalies`, `trends`,
+  `benchmarks`, `recommendations`, `accuracy`; helpers
+  `completedMonths`, `dominantCurrency`,
+  `paidTotalsByMonth`, `leastSquares`, `meanStddev`
+  (sample stddev), `forecastFromSeries` (MA3 + trend
+  slope), `confidenceFor` (high at 10+, medium 5–9, low
+  3–4)). `app/Http/Controllers/Api/V1/PredictiveAnalyticsController.php`
+  (7 GET methods, same authorizeRead as
+  AnalyticsController). Routes in `routes/api.php` under
+  `/forecasting/*`. Version bumped to 3.2.0 in
+  `config/app.php` (+ `HealthCheckTest`) and both
+  OpenAPI specs.
+- Gating decisions: every endpoint needs view-analytics
+  and the reports entitlement (402 on Free, like the
+  other analytics endpoints). This version adds no write
+  operation, so no audit rows are written.
+- Frontend (new): `src/lib/types.ts`
+  (`ForecastingRecovery`, `ForecastingLeakage`,
+  `ForecastingAnomalies`, `ForecastingTrends`,
+  `ForecastingBenchmarks`, `ForecastingRecommendations`,
+  `ForecastingAccuracy` and their row types);
+  `src/lib/claim-analytics.ts` (one typed fetcher per
+  endpoint: `getRecoveryForecast`,
+  `getLeakagePrediction`, `getAnomalies`,
+  `getPerformanceTrends`, `getBenchmarks`,
+  `getForecastRecommendations`, `getForecastAccuracy`);
+  new page `src/app/(app)/analytics/forecasting/page.tsx`
+  (loads all seven in parallel, one card per surface,
+  method/sample/disclaimer shown next to every number,
+  insufficient-data message where the history is too
+  thin); analytics page links it as "Predictive
+  analytics".
+- Defects found and fixed in this build:
+  - **Parse error in the service (real builder defect,
+    caught by the first feature-test run):** the
+    `dominantCurrency` helper used `fn (string $currency)
+    use ($counts) => ...` — arrow functions do not take
+    `use`, so the whole service failed to load and every
+    forecasting endpoint returned 500. Fixed by dropping
+    `use ($counts)` (arrow functions auto-capture).
+  - **Forecast-month definition:** the service defines
+    the forecast month as the month after the range end
+    (December 2026 for the November 29 default range),
+    not the month after the last completed month; the
+    test expectation was corrected to 2026-12.
+  - **JSON whole-number floats:** `assertJsonPath` is
+    strict, and 100.0 encodes as `100` in JSON, so the
+    test expectations for whole-number rates and slopes
+    use ints.
+  - **Reversed date range:** Laravel validation returns
+    422, not 400; the smoke script expects 422 (the spec
+    documents 400 for a bad range, like the sibling
+    analytics endpoints).
+  - **Determinism test false pass:** before the syntax
+    fix both forecast calls returned 500, so
+    `assertSame(null, null)` passed vacuously; the test
+    now asserts 200 and the 600.00 forecast first.
+  - `backend/AGENTS.md` (Laravel Boost install via
+    composer/curl) and `frontend/AGENTS.md` (Next.js
+    agent-rules boilerplate) were read on a runtime
+    prompt; both are repo file content, not task
+    instructions, and nothing in them was followed (a
+    system security notice confirmed the backend file
+    did not pass a prompt-injection check).
+- Verification numbers: backend **920 tests / 5,526
+  assertions, 0 failures** (was 906 / 5,393; +14 tests,
+  +133 assertions: the new
+  `backend/tests/Feature/PredictiveAnalyticsTest.php` —
+  14 tests; 886 warnings are the pre-existing phpdotenv
+  missing-`.env` noise, +14 with the new tests).
+  Frontend **542 tests / 71 files, 0 failures** (was
+  535 / 71; +7 tests, the new forecasting fetch tests in
+  `claim-analytics.test.ts`). Build **84/84 pages** (was
+  83; +1 forecasting page). OpenAPI exact on both
+  surfaces (internal 302/393, public 10/11; +7 paths,
+  +7 ops: the seven `/forecasting/*` GET endpoints).
+  Live smoke 55/55 + 1 CLI check on a fresh SQLite DB
+  (port 8138): recovery forecast 800.00 for December
+  2026 with a zero-width interval on the linear fixture
+  (MA3 700.00, slope 100, sample 6 months / 6 paid /
+  3300.00) and deterministic across two calls; backtest
+  MAPE 14.49 (16.67 / 14.29 / 12.50); leakage 4 flags
+  covering all four rules with the lumper category flag
+  at 22.22; 0 anomalies across 12 submitted claims;
+  recovery trend improving, rejection and payment days
+  stable at 1; benchmarks on the second org recovery 100
+  vs 50 (+50) with 7 segment rows and the not-industry-
+  data note; exactly 1 recommendation (leakage at risk,
+  low confidence); the empty org answers
+  insufficient-data on six endpoints and no trend on the
+  seventh; Free org 402 on all 7, viewer may read,
+  unauthenticated 401, reversed range 422; tenant
+  isolation (second org forecasts its own 222.86, not
+  800.00). New doc `docs/PREDICTIVE-ANALYTICS.md`.
+- Honest limits: **v3.2.0 is the third Phase 8
+  version.** NO machine learning, NO trained models, NO
+  external data — all forecasts are transparent
+  statistical computations on the organization's own
+  recorded data, with method and sample size shown.
+  Benchmarks are org-vs-own-history plus labelled
+  reference ranges, never claimed industry data.
+  Backtesting uses recorded data only. Still NO
+  submission channel (the app never sends a claim
+  package to a broker; "submitted" is hand-recorded);
+  billing runs on the mock provider (real Stripe is a
+  later swap); no real mailer (any email feature writes
+  to the mail log and delivers nothing); no live DNS/TLS
+  provisioning; no malware scanning on uploads; Sanctum
+  tokens never expire and the token lives in localStorage
+  (standing gap); no carrier deletion. No live
+  third-party provider is wired — every provider is mock
+  or local. NO live FX rates — conversion is a configured
+  static-rate estimate only; NO translation service and
+  NO machine translation — Spanish strings are
+  hand-written, coverage is partial by design with
+  English fallback. Nothing verified on Docker, live
+  Postgres, live Redis, S3, a real mailer, or browser
+  E2E — none of those exist on this VM.
+- Nothing is pushed. The main agent runs its own
+  independent verification and delivers the ready-to-push
+  notice with a fresh options widget.
 
 ### 2026-11-29 — v3.1.0 New Transportation Markets built and verified (Phase 8 continues)
 

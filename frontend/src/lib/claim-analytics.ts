@@ -10,6 +10,13 @@ import type {
   AnalyticsSegmentRow,
   AnalyticsYearlyPoint,
   CarrierFinancialReport,
+  ForecastingAccuracy,
+  ForecastingAnomalies,
+  ForecastingBenchmarks,
+  ForecastingLeakage,
+  ForecastingRecommendations,
+  ForecastingRecovery,
+  ForecastingTrends,
 } from "./types";
 
 /**
@@ -154,6 +161,95 @@ export async function getSegmentRows(query?: {
 }): Promise<AnalyticsSegmentRow[]> {
   const res = await apiFetch<{ data: AnalyticsSegmentRow[] }>(
     `/analytics/segments${analyticsRangeQuery(query)}`,
+  );
+  return res.data;
+}
+
+/**
+ * Predictive analytics (v3.2.0): transparent statistical
+ * forecasting on the organization's own recorded claims.
+ * There is NO machine learning here: no trained models, no
+ * external data, no black boxes. Every endpoint answers
+ * with the method it used, the sample it rested on, and an
+ * explicit insufficient-data response when the recorded
+ * history is too thin to support a number. Reading needs
+ * view-analytics and the reports entitlement; the Free plan
+ * is refused with a 402.
+ */
+
+/** Recovery forecasting: next month's paid total (v3.2.0). */
+export async function getRecoveryForecast(query?: {
+  from?: string;
+  to?: string;
+}): Promise<ForecastingRecovery> {
+  const res = await apiFetch<{ data: ForecastingRecovery }>(
+    `/forecasting/recovery${analyticsRangeQuery(query)}`,
+  );
+  return res.data;
+}
+
+/** Revenue leakage prediction (v3.2.0). */
+export async function getLeakagePrediction(query?: {
+  from?: string;
+  to?: string;
+}): Promise<ForecastingLeakage> {
+  const res = await apiFetch<{ data: ForecastingLeakage }>(
+    `/forecasting/leakage${analyticsRangeQuery(query)}`,
+  );
+  return res.data;
+}
+
+/** Rules-based anomaly detection (v3.2.0). */
+export async function getAnomalies(query?: {
+  from?: string;
+  to?: string;
+}): Promise<ForecastingAnomalies> {
+  const res = await apiFetch<{ data: ForecastingAnomalies }>(
+    `/forecasting/anomalies${analyticsRangeQuery(query)}`,
+  );
+  return res.data;
+}
+
+/** Historical performance forecasting: trends (v3.2.0). */
+export async function getPerformanceTrends(query?: {
+  from?: string;
+  to?: string;
+}): Promise<ForecastingTrends> {
+  const res = await apiFetch<{ data: ForecastingTrends }>(
+    `/forecasting/trends${analyticsRangeQuery(query)}`,
+  );
+  return res.data;
+}
+
+/** Operational benchmarking (v3.2.0). */
+export async function getBenchmarks(query?: {
+  from?: string;
+  to?: string;
+}): Promise<ForecastingBenchmarks> {
+  const res = await apiFetch<{ data: ForecastingBenchmarks }>(
+    `/forecasting/benchmarks${analyticsRangeQuery(query)}`,
+  );
+  return res.data;
+}
+
+/** Confidence-based recommendations (v3.2.0). */
+export async function getForecastRecommendations(query?: {
+  from?: string;
+  to?: string;
+}): Promise<ForecastingRecommendations> {
+  const res = await apiFetch<{ data: ForecastingRecommendations }>(
+    `/forecasting/recommendations${analyticsRangeQuery(query)}`,
+  );
+  return res.data;
+}
+
+/** Model accuracy monitoring: backtesting (v3.2.0). */
+export async function getForecastAccuracy(query?: {
+  from?: string;
+  to?: string;
+}): Promise<ForecastingAccuracy> {
+  const res = await apiFetch<{ data: ForecastingAccuracy }>(
+    `/forecasting/accuracy${analyticsRangeQuery(query)}`,
   );
   return res.data;
 }

@@ -3,6 +3,42 @@
 All notable changes to ClaimTrail are documented here. The format follows
 Keep a Changelog, and the project follows semantic versioning.
 
+## [3.2.0] - 2026-11-29
+
+Phase 8, Market Expansion: predictive analytics. Seven
+read-only forecasting surfaces under `/forecasting/*`
+(recovery forecasting, revenue leakage prediction,
+anomaly detection, historical performance forecasting,
+operational benchmarking, confidence-based
+recommendations, model accuracy monitoring), plus a
+"Predictive analytics" page under Analytics. Transparent
+statistical forecasting on the organization's own
+recorded data only: the recovery forecast is a 3-month
+moving average plus a least-squares trend slope over the
+last 6 completed months with a confidence interval;
+leakage is rule-based flags over recorded deadlines and
+category shares; anomalies are z-scores against the
+organization's own recorded distribution; trends are
+least-squares slopes with direction and a next-month
+extrapolation; benchmarks compare the last 3 completed
+months with the 9 months before them, per segment;
+recommendations carry confidence derived from sample
+size alone with the numbers shown; accuracy backtests
+the forecast method against recorded actuals with MAPE.
+Every surface shows its method and sample, and answers
+insufficient-data instead of a number when the recorded
+history is too thin. Honest limits, stated everywhere:
+NO machine learning, NO trained models, NO external
+data; benchmarks are org-vs-own-history plus labelled
+reference ranges, never claimed industry data;
+backtesting uses recorded data only; still no submission
+channel — the app never sends a claim package to a
+broker; billing still runs on the mock provider; no real
+mailer; no live DNS/TLS provisioning; no malware
+scanning; Sanctum tokens never expire and the token lives
+in localStorage; no carrier deletion; no live third-party
+provider is wired.
+
 ## [3.1.0] - 2026-11-29
 
 Phase 8, Market Expansion: transportation segments. Six

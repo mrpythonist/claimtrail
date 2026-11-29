@@ -1854,6 +1854,307 @@ export interface AnalyticsMonthlyPoint {
   recovery_rate_vs_requested: number | null;
 }
 
+/**
+ * Recovery forecasting from GET /forecasting/recovery (v3.2.0).
+ * Transparent statistics on the organization's own recorded
+ * payments only: a 3-month moving average plus the
+ * least-squares trend slope over the last 6 completed
+ * months, in the dominant currency. No machine learning,
+ * no trained models, no external data. When the recorded
+ * history is too thin, insufficient_data is true and no
+ * forecast is shown.
+ */
+export interface ForecastingRecovery {
+  insufficient_data: boolean;
+  insufficient_reason?: string | null;
+  organization_id: string;
+  from: string;
+  to: string;
+  currency: string | null;
+  method: string;
+  forecast_month?: string | null;
+  forecast_amount?: string | null;
+  confidence_interval?: {
+    low: string;
+    high: string;
+    half_width: string;
+  } | null;
+  moving_average?: string | null;
+  trend_slope_per_month?: number | null;
+  residual_stddev?: number | null;
+  training_months?: {
+    month: string;
+    paid_total: string;
+    paid_claims: number;
+  }[];
+  sample?: {
+    months: number;
+    months_with_paid: number;
+    paid_claims: number;
+    total_paid: string;
+  } | null;
+  other_currencies?: {
+    currency: string;
+    paid_total: string;
+    paid_claims: number;
+  }[];
+  disclaimer?: string | null;
+}
+
+/** One leakage flag from GET /forecasting/leakage (v3.2.0). */
+export interface ForecastingLeakageFlag {
+  rule:
+    | "deadline_expired_unsubmitted"
+    | "deadline_approaching"
+    | "stuck_in_draft"
+    | "category_share_dropped";
+  title: string;
+  detail: string;
+  claim_id: string | null;
+  claim_reference: string | null;
+  claim_category: string | null;
+  amount_at_risk: string;
+  currency?: string | null;
+  amount_at_risk_currency?: string | null;
+  amount_at_risk_note?: string | null;
+}
+
+/**
+ * Revenue leakage prediction from GET /forecasting/leakage
+ * (v3.2.0). Gaps between recorded amounts and recorded
+ * deadlines only: draft claims past or near their recorded
+ * submission deadline, drafts stuck with no deadline, and
+ * charge categories recorded far less often than the
+ * organization's own earlier history. None of it is proven
+ * lost money.
+ */
+export interface ForecastingLeakage {
+  insufficient_data: boolean;
+  insufficient_reason?: string | null;
+  organization_id: string;
+  from: string;
+  to: string;
+  claims_checked: number;
+  flags: ForecastingLeakageFlag[];
+  flag_count: number;
+  total_amount_at_risk_by_currency: {
+    currency: string;
+    amount_at_risk: string;
+  }[];
+  disclaimer?: string | null;
+}
+
+/** One anomaly from GET /forecasting/anomalies (v3.2.0). */
+export interface ForecastingAnomaly {
+  type: "amount_outlier" | "duration_outlier" | "frequency_spike";
+  rule: string;
+  claim_id: string | null;
+  claim_reference: string | null;
+  month: string | null;
+  value: string;
+  baseline_mean: string;
+  baseline_stddev: string;
+  z_score: number;
+}
+
+/**
+ * Anomaly detection from GET /forecasting/anomalies (v3.2.0).
+ * Rules-based only: z-scores against the organization's own
+ * recorded distribution, and monthly frequency spikes. Every
+ * anomaly lists the rule, the value, and the historical
+ * baseline. No machine learning.
+ */
+export interface ForecastingAnomalies {
+  insufficient_data: boolean;
+  insufficient_reason?: string | null;
+  organization_id: string;
+  from: string;
+  to: string;
+  submitted_claims: number;
+  z_score_threshold: number;
+  anomalies: ForecastingAnomaly[];
+  anomaly_count: number;
+  disclaimer?: string | null;
+}
+
+/** One monthly point in the forecasting trend series (v3.2.0). */
+export interface ForecastingTrendPoint {
+  month: string;
+  claims_created: number;
+  submitted: number;
+  recovery_rate_vs_requested: number | null;
+  rejection_rate: number | null;
+  average_payment_days: number | null;
+  payment_sample_size: number;
+}
+
+/** One metric trend from GET /forecasting/trends (v3.2.0). */
+export interface ForecastingTrendMetric {
+  label: string;
+  unit: "percentage_points" | "days";
+  trend: {
+    slope_per_month: number;
+    direction: "improving" | "declining" | "stable";
+    months_used: number;
+    first_month: string;
+    last_month: string;
+    last_value: number;
+    next_month_extrapolation: number;
+    method: string;
+  } | null;
+  reason?: string | null;
+  months_used?: number | null;
+}
+
+/**
+ * Historical performance forecasting from GET
+ * /forecasting/trends (v3.2.0): the monthly series of
+ * recovery rate, rejection rate, and average payment days,
+ * each with its least-squares trend slope, direction, and a
+ * next-month extrapolation. Trend extrapolation from
+ * recorded history only.
+ */
+export interface ForecastingTrends {
+  insufficient_data: boolean;
+  organization_id: string;
+  from: string;
+  to: string;
+  monthly_series: ForecastingTrendPoint[];
+  metrics: {
+    recovery_rate_vs_requested: ForecastingTrendMetric;
+    rejection_rate: ForecastingTrendMetric;
+    average_payment_days: ForecastingTrendMetric;
+  };
+  disclaimer?: string | null;
+}
+
+/** One benchmark metric block from GET /forecasting/benchmarks (v3.2.0). */
+export interface ForecastingBenchmarkMetric {
+  current: number | null;
+  comparison: number | null;
+  change_pp?: number | null;
+  change_days?: number | null;
+  change?: number | null;
+  sample_size?: number;
+  comparison_sample_size?: number;
+}
+
+/** One per-segment benchmark row from GET /forecasting/benchmarks (v3.2.0). */
+export interface ForecastingBenchmarkSegment {
+  segment: string;
+  segment_label: string;
+  current: AnalyticsSegmentRow;
+  comparison: AnalyticsSegmentRow | null;
+  recovery_rate_change_pp: number | null;
+  rejection_rate_change_pp: number | null;
+}
+
+/**
+ * Operational benchmarking from GET /forecasting/benchmarks
+ * (v3.2.0): the last 3 completed months against the 9
+ * months before them, for the organization and per segment.
+ * The reference ranges are reference ranges only: numbers
+ * chosen for this report, NOT industry data, never
+ * presented as other organizations' real performance.
+ * There is no cross-organization data in this app.
+ */
+export interface ForecastingBenchmarks {
+  insufficient_data: boolean;
+  insufficient_reason?: string | null;
+  organization_id: string;
+  from: string;
+  to: string;
+  current_months: string[];
+  comparison_from: string | null;
+  comparison_to: string | null;
+  metrics: {
+    recovery_rate_vs_requested: ForecastingBenchmarkMetric;
+    rejection_rate: ForecastingBenchmarkMetric;
+    average_payment_days: ForecastingBenchmarkMetric;
+    claims_created: {
+      current: number;
+      comparison: number;
+      change: number;
+    };
+  };
+  segments: ForecastingBenchmarkSegment[];
+  reference_ranges: Record<
+    string,
+    { low: number; high: number; note: string }
+  >;
+  disclaimer?: string | null;
+}
+
+/** One recommendation from GET /forecasting/recommendations (v3.2.0). */
+export interface ForecastingRecommendation {
+  id: string;
+  title: string;
+  detail: string;
+  confidence: "high" | "medium" | "low";
+  confidence_basis: string;
+  evidence: Record<string, unknown>;
+  source: string;
+}
+
+/**
+ * Confidence-based recommendations from GET
+ * /forecasting/recommendations (v3.2.0). Fixed rules over
+ * the analyses above; confidence comes from sample size
+ * alone (high at 10 or more recorded claims, medium at 5
+ * to 9, low at 3 to 4) and every recommendation carries
+ * the numbers it was derived from.
+ */
+export interface ForecastingRecommendations {
+  insufficient_data: boolean;
+  insufficient_reason?: string | null;
+  organization_id: string;
+  from: string;
+  to: string;
+  recommendations: ForecastingRecommendation[];
+  recommendation_count: number;
+  note?: string | null;
+}
+
+/** One backtested month from GET /forecasting/accuracy (v3.2.0). */
+export interface ForecastingBacktest {
+  month: string;
+  forecast_amount: string;
+  actual_amount: string;
+  absolute_error: string;
+  percent_error: number | null;
+  training_months: number;
+}
+
+/**
+ * Model accuracy monitoring from GET /forecasting/accuracy
+ * (v3.2.0): the forecast method backtested on the
+ * organization's own recorded data — for each of the last
+ * 3 completed months, the forecast that would have been
+ * made against the recorded paid total, with absolute and
+ * percent errors and the mean absolute percentage error.
+ * The "model" is the statistical method above, and accuracy
+ * is measured only against the organization's own recorded
+ * outcomes.
+ */
+export interface ForecastingAccuracy {
+  insufficient_data: boolean;
+  insufficient_reason?: string | null;
+  organization_id: string;
+  from: string;
+  to: string;
+  currency: string | null;
+  method: string;
+  backtests: ForecastingBacktest[];
+  mape: number | null;
+  mape_note: string | null;
+  other_currencies?: {
+    currency: string;
+    paid_total: string;
+    paid_claims: number;
+  }[];
+  disclaimer?: string | null;
+}
+
 /** One yearly series point from GET /analytics/yearly (v1.5.1). */
 export interface AnalyticsYearlyPoint {
   year: string;

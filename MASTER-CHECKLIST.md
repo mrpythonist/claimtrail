@@ -724,13 +724,13 @@ Goal: Build a complete, production-ready, profitable B2B SaaS platform.
 
 ### v3.2.0 — Predictive Analytics
 
-- [ ] Recovery forecasting.
-- [ ] Revenue leakage prediction.
-- [ ] Anomaly detection.
-- [ ] Historical performance forecasting.
-- [ ] Operational benchmarking.
-- [ ] Confidence-based recommendations.
-- [ ] Model accuracy monitoring.
+- [x] Recovery forecasting.
+- [x] Revenue leakage prediction.
+- [x] Anomaly detection.
+- [x] Historical performance forecasting.
+- [x] Operational benchmarking.
+- [x] Confidence-based recommendations.
+- [x] Model accuracy monitoring.
 
 ### v3.3.0 — Mature Platform
 

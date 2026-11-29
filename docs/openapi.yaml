@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: ClaimTrail API
-  version: 3.1.0
+  version: 3.2.0
   description: >
     Multi-tenant transportation revenue recovery API. Milestones 1, 2,
     3, and 4 cover authentication, organizations, members, invitations,
@@ -7673,6 +7673,267 @@ paths:
               schema: { type: string }
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /forecasting/recovery:
+    get:
+      tags: [Predictive Analytics]
+      summary: Recovery forecasting
+      description: >-
+        Next month's paid total, forecast from the last 6
+        completed months of paid totals by paid_at month in
+        the dominant currency: the 3-month moving average of
+        the last 3 months plus the least-squares trend slope
+        over the 6 months, with a confidence interval of
+        plus/minus 1.96 times the residual standard
+        deviation. Transparent statistics on the
+        organization's own recorded payments only: no
+        machine learning, no trained models, no external
+        data. When the recorded history is too thin (fewer
+        than 3 months with payments or fewer than 5 paid
+        claims), the answer says so instead of showing a
+        number. Query: from, to (dates, default last 12
+        months). Requires view-analytics; Free plan refused
+        with 402.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: Recovery forecast
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ForecastingRecovery"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /forecasting/leakage:
+    get:
+      tags: [Predictive Analytics]
+      summary: Revenue leakage prediction
+      description: >-
+        Draft claims past or near their recorded submission
+        deadline, draft claims with no deadline that have
+        sat unsubmitted past the stuck window, and charge
+        categories whose share of submitted claims has
+        fallen to under half its earlier share. Each flag
+        names the rule and the recorded facts behind it.
+        Gaps between recorded amounts and recorded
+        deadlines only, not proven lost money. Query: from,
+        to (dates, default last 12 months). Requires
+        view-analytics; Free plan refused with 402.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: Leakage prediction
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ForecastingLeakage"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /forecasting/anomalies:
+    get:
+      tags: [Predictive Analytics]
+      summary: Anomaly detection
+      description: >-
+        Rules-based detection only: amount and submission
+        duration outliers by z-score against the
+        organization's own recorded distribution (sample
+        standard deviation, threshold 2.0), and frequency
+        spikes in monthly created-claim counts. Every
+        anomaly lists the rule, the value, and the
+        historical baseline. No machine learning. Query:
+        from, to (dates, default last 12 months).
+        Requires view-analytics; Free plan refused with
+        402.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: Detected anomalies
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ForecastingAnomalies"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /forecasting/trends:
+    get:
+      tags: [Predictive Analytics]
+      summary: Historical performance forecasting
+      description: >-
+        Monthly series of recovery rate, rejection rate,
+        and average payment days, each with its
+        least-squares trend slope per month, direction,
+        and a next-month extrapolation. A slope smaller
+        than 0.5 per month is stable. Trend
+        extrapolation from recorded history only. Query:
+        from, to (dates, default last 12 months).
+        Requires view-analytics; Free plan refused with
+        402.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: Performance trends
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ForecastingTrends"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /forecasting/benchmarks:
+    get:
+      tags: [Predictive Analytics]
+      summary: Operational benchmarking
+      description: >-
+        The last 3 completed months against the 9 months
+        before them, for the organization and per segment.
+        The reference ranges are reference ranges only,
+        chosen for this report: not industry data, never
+        presented as other organizations' real
+        performance. There is no cross-organization data
+        in this app. Query: from, to (dates, default last
+        12 months). Requires view-analytics; Free plan
+        refused with 402.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: Operational benchmarks
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ForecastingBenchmarks"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /forecasting/recommendations:
+    get:
+      tags: [Predictive Analytics]
+      summary: Confidence-based recommendations
+      description: >-
+        Fixed rules over the analyses above. Each
+        recommendation carries its confidence (high at
+        10 or more recorded claims in the sample, medium
+        at 5 to 9, low at 3 to 4) and the numbers it was
+        derived from. A rule fires only when its minimum
+        sample is met. Query: from, to (dates, default
+        last 12 months). Requires view-analytics; Free
+        plan refused with 402.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: Confidence-based recommendations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ForecastingRecommendations"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /forecasting/accuracy:
+    get:
+      tags: [Predictive Analytics]
+      summary: Model accuracy monitoring
+      description: >-
+        Backtesting the forecast method on the
+        organization's own recorded data: for each of the
+        last 3 completed months, the forecast that would
+        have been made at the end of the previous month
+        against the recorded paid total that month, with
+        absolute and percent errors and the mean absolute
+        percentage error. Needs at least 6 completed
+        months of recorded history; otherwise the answer
+        says so. Query: from, to (dates, default last 12
+        months). Requires view-analytics; Free plan
+        refused with 402.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: Backtesting accuracy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ForecastingAccuracy"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /operations/detention-trends:
     get:
       tags: [Operational Intelligence]
@@ -14389,6 +14650,278 @@ components:
           properties:
             segment: { type: string, enum: [dry_van, reefer, flatbed, tanker, intermodal, ltl, unsegmented] }
             segment_label: { type: string }
+    ForecastingRecovery:
+      type: object
+      properties:
+        insufficient_data: { type: boolean }
+        insufficient_reason: { type: string, nullable: true }
+        organization_id: { type: string, format: uuid }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        currency: { type: string, nullable: true }
+        method: { type: string }
+        forecast_month: { type: string, nullable: true }
+        forecast_amount: { type: string, nullable: true }
+        confidence_interval:
+          type: object
+          nullable: true
+          properties:
+            low: { type: string }
+            high: { type: string }
+            half_width: { type: string }
+        moving_average: { type: string, nullable: true }
+        trend_slope_per_month: { type: number, nullable: true }
+        residual_stddev: { type: number, nullable: true }
+        training_months:
+          type: array
+          items:
+            type: object
+            properties:
+              month: { type: string }
+              paid_total: { type: string }
+              paid_claims: { type: integer }
+        sample:
+          type: object
+          nullable: true
+          properties:
+            months: { type: integer }
+            months_with_paid: { type: integer }
+            paid_claims: { type: integer }
+            total_paid: { type: string }
+        other_currencies:
+          type: array
+          items:
+            type: object
+            properties:
+              currency: { type: string }
+              paid_total: { type: string }
+              paid_claims: { type: integer }
+        disclaimer: { type: string, nullable: true }
+    ForecastingLeakage:
+      type: object
+      properties:
+        insufficient_data: { type: boolean }
+        insufficient_reason: { type: string, nullable: true }
+        organization_id: { type: string, format: uuid }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        claims_checked: { type: integer }
+        flags:
+          type: array
+          items:
+            type: object
+            properties:
+              rule: { type: string, enum: [deadline_expired_unsubmitted, deadline_approaching, stuck_in_draft, category_share_dropped] }
+              title: { type: string }
+              detail: { type: string }
+              claim_id: { type: string, format: uuid, nullable: true }
+              claim_reference: { type: string, nullable: true }
+              claim_category: { type: string, nullable: true }
+              amount_at_risk: { type: string }
+              currency: { type: string, nullable: true }
+              amount_at_risk_currency: { type: string, nullable: true }
+              amount_at_risk_note: { type: string, nullable: true }
+        flag_count: { type: integer }
+        total_amount_at_risk_by_currency:
+          type: array
+          items:
+            type: object
+            properties:
+              currency: { type: string }
+              amount_at_risk: { type: string }
+        disclaimer: { type: string, nullable: true }
+    ForecastingAnomalies:
+      type: object
+      properties:
+        insufficient_data: { type: boolean }
+        insufficient_reason: { type: string, nullable: true }
+        organization_id: { type: string, format: uuid }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        submitted_claims: { type: integer }
+        z_score_threshold: { type: number }
+        anomalies:
+          type: array
+          items:
+            type: object
+            properties:
+              type: { type: string, enum: [amount_outlier, duration_outlier, frequency_spike] }
+              rule: { type: string }
+              claim_id: { type: string, format: uuid, nullable: true }
+              claim_reference: { type: string, nullable: true }
+              month: { type: string, nullable: true }
+              value: { type: string }
+              baseline_mean: { type: string }
+              baseline_stddev: { type: string }
+              z_score: { type: number }
+        anomaly_count: { type: integer }
+        disclaimer: { type: string, nullable: true }
+    ForecastingTrends:
+      type: object
+      properties:
+        insufficient_data: { type: boolean }
+        organization_id: { type: string, format: uuid }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        monthly_series:
+          type: array
+          items:
+            type: object
+            properties:
+              month: { type: string }
+              claims_created: { type: integer }
+              submitted: { type: integer }
+              recovery_rate_vs_requested: { type: number, nullable: true }
+              rejection_rate: { type: number, nullable: true }
+              average_payment_days: { type: number, nullable: true }
+              payment_sample_size: { type: integer }
+        metrics:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              label: { type: string }
+              unit: { type: string, enum: [percentage_points, days] }
+              trend:
+                type: object
+                nullable: true
+                properties:
+                  slope_per_month: { type: number }
+                  direction: { type: string, enum: [improving, declining, stable] }
+                  months_used: { type: integer }
+                  first_month: { type: string }
+                  last_month: { type: string }
+                  last_value: { type: number }
+                  next_month_extrapolation: { type: number }
+                  method: { type: string }
+              reason: { type: string, nullable: true }
+              months_used: { type: integer, nullable: true }
+        disclaimer: { type: string, nullable: true }
+    ForecastingBenchmarks:
+      type: object
+      properties:
+        insufficient_data: { type: boolean }
+        insufficient_reason: { type: string, nullable: true }
+        organization_id: { type: string, format: uuid }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        current_months:
+          type: array
+          items: { type: string }
+        comparison_from: { type: string, format: date, nullable: true }
+        comparison_to: { type: string, format: date, nullable: true }
+        metrics:
+          type: object
+          properties:
+            recovery_rate_vs_requested:
+              type: object
+              properties:
+                current: { type: number, nullable: true }
+                comparison: { type: number, nullable: true }
+                change_pp: { type: number, nullable: true }
+                sample_size: { type: integer }
+                comparison_sample_size: { type: integer }
+            rejection_rate:
+              type: object
+              properties:
+                current: { type: number, nullable: true }
+                comparison: { type: number, nullable: true }
+                change_pp: { type: number, nullable: true }
+                sample_size: { type: integer }
+                comparison_sample_size: { type: integer }
+            average_payment_days:
+              type: object
+              properties:
+                current: { type: number, nullable: true }
+                comparison: { type: number, nullable: true }
+                change_days: { type: number, nullable: true }
+                sample_size: { type: integer }
+                comparison_sample_size: { type: integer }
+            claims_created:
+              type: object
+              properties:
+                current: { type: integer }
+                comparison: { type: integer }
+                change: { type: integer }
+        segments:
+          type: array
+          items:
+            type: object
+            properties:
+              segment: { type: string }
+              segment_label: { type: string }
+              current:
+                $ref: "#/components/schemas/AnalyticsSegmentRow"
+              comparison:
+                $ref: "#/components/schemas/AnalyticsSegmentRow"
+                nullable: true
+              recovery_rate_change_pp: { type: number, nullable: true }
+              rejection_rate_change_pp: { type: number, nullable: true }
+        reference_ranges:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              low: { type: number }
+              high: { type: number }
+              note: { type: string }
+        disclaimer: { type: string, nullable: true }
+    ForecastingRecommendations:
+      type: object
+      properties:
+        insufficient_data: { type: boolean }
+        insufficient_reason: { type: string, nullable: true }
+        organization_id: { type: string, format: uuid }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        recommendations:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              title: { type: string }
+              detail: { type: string }
+              confidence: { type: string, enum: [high, medium, low] }
+              confidence_basis: { type: string }
+              evidence:
+                type: object
+                additionalProperties: true
+              source: { type: string }
+        recommendation_count: { type: integer }
+        note: { type: string, nullable: true }
+    ForecastingAccuracy:
+      type: object
+      properties:
+        insufficient_data: { type: boolean }
+        insufficient_reason: { type: string, nullable: true }
+        organization_id: { type: string, format: uuid }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        currency: { type: string, nullable: true }
+        method: { type: string }
+        backtests:
+          type: array
+          items:
+            type: object
+            properties:
+              month: { type: string }
+              forecast_amount: { type: string }
+              actual_amount: { type: string }
+              absolute_error: { type: string }
+              percent_error: { type: number, nullable: true }
+              training_months: { type: integer }
+        mape: { type: number, nullable: true }
+        mape_note: { type: string, nullable: true }
+        other_currencies:
+          type: array
+          items:
+            type: object
+            properties:
+              currency: { type: string }
+              paid_total: { type: string }
+              paid_claims: { type: integer }
+        disclaimer: { type: string, nullable: true }
     AnalyticsMonthlyPoint:
       type: object
       properties:

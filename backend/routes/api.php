@@ -48,6 +48,7 @@ use App\Http\Controllers\Api\V1\OnboardingController;
 use App\Http\Controllers\Api\V1\OpsController;
 use App\Http\Controllers\Api\V1\OperationalIntelligenceController;
 use App\Http\Controllers\Api\V1\OrganizationController;
+use App\Http\Controllers\Api\V1\PredictiveAnalyticsController;
 use App\Http\Controllers\Api\V1\OrganizationInvitationController;
 use App\Http\Controllers\Api\V1\OrganizationMemberController;
 use App\Http\Controllers\Api\V1\PartnerLinkController;
@@ -521,6 +522,35 @@ Route::prefix('v1')->middleware('correlation')->group(function () {
             Route::get('/analytics/monthly', [AnalyticsController::class, 'monthly']);
             Route::get('/analytics/yearly', [AnalyticsController::class, 'yearly']);
             Route::get('/analytics/export', [AnalyticsController::class, 'export']);
+
+            // Predictive analytics (v3.2.0): transparent
+            // statistical forecasting on the org's own
+            // recorded claims — recovery forecasting,
+            // revenue leakage prediction, anomaly
+            // detection, historical performance
+            // forecasting, operational benchmarking,
+            // confidence-based recommendations, and model
+            // accuracy monitoring (backtesting). Same
+            // readers and the same plan gate as analytics:
+            // view-analytics, Free plan refused with a
+            // 402. There is no machine learning here: no
+            // trained models, no external data, no black
+            // boxes. Every number is computed from the
+            // org's own recorded claims, shipments, and
+            // payments, with the method and the sample
+            // size shown, and an explicit
+            // insufficient-data answer when the recorded
+            // history is too thin. Benchmarks compare the
+            // org with its own earlier history; the
+            // reference ranges are reference ranges only,
+            // never industry data.
+            Route::get('/forecasting/recovery', [PredictiveAnalyticsController::class, 'recovery']);
+            Route::get('/forecasting/leakage', [PredictiveAnalyticsController::class, 'leakage']);
+            Route::get('/forecasting/anomalies', [PredictiveAnalyticsController::class, 'anomalies']);
+            Route::get('/forecasting/trends', [PredictiveAnalyticsController::class, 'trends']);
+            Route::get('/forecasting/benchmarks', [PredictiveAnalyticsController::class, 'benchmarks']);
+            Route::get('/forecasting/recommendations', [PredictiveAnalyticsController::class, 'recommendations']);
+            Route::get('/forecasting/accuracy', [PredictiveAnalyticsController::class, 'accuracy']);
 
             // Operational intelligence (v1.5.2): detention
             // trends, facility performance, rejection reasons,

@@ -323,6 +323,12 @@ function AnalyticsContent({ org }: { org: Organization }) {
                 >
                   Event-type performance
                 </Link>
+                <Link
+                  href="/analytics/forecasting"
+                  className="text-sm font-medium text-sky-700 hover:underline"
+                >
+                  Predictive analytics
+                </Link>
               </div>
             </>
           ) : null}
