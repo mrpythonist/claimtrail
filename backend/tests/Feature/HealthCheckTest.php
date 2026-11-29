@@ -67,7 +67,7 @@ class HealthCheckTest extends TestCase
             ->getJson('/api/v1/ops/health')
             ->assertOk()
             ->assertJsonPath('data.status', 'ok')
-            ->assertJsonPath('data.version', '3.0.0')
+            ->assertJsonPath('data.version', '3.1.0')
             ->assertJsonStructure([
                 'data' => [
                     'status',

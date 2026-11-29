@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth";
 import type {
   AnalyticsMonthlyPoint,
   AnalyticsOverview,
+  AnalyticsSegmentRow,
   AnalyticsYearlyPoint,
   Organization,
 } from "@/lib/types";
@@ -142,10 +143,62 @@ const YEARLY: AnalyticsYearlyPoint[] = [
   },
 ];
 
+const SEGMENTS: AnalyticsSegmentRow[] = [
+  {
+    segment: "reefer",
+    segment_label: "Reefer",
+    claims: 2,
+    submitted: 2,
+    paid: 1,
+    rejected: 0,
+    requested_amount: "600.00",
+    approved_amount: "500.00",
+    paid_amount: "250.00",
+    outstanding_amount: "250.00",
+    currencies: ["USD"],
+    recovery_rate_vs_requested: 41.67,
+    rejection_rate: 0,
+    average_payment_days: { days: 5, sample_size: 1 },
+  },
+  {
+    segment: "dry_van",
+    segment_label: "Dry Van",
+    claims: 0,
+    submitted: 0,
+    paid: 0,
+    rejected: 0,
+    requested_amount: "0.00",
+    approved_amount: "0.00",
+    paid_amount: "0.00",
+    outstanding_amount: "0.00",
+    currencies: [],
+    recovery_rate_vs_requested: null,
+    rejection_rate: null,
+    average_payment_days: { days: null, sample_size: 0 },
+  },
+  {
+    segment: "unsegmented",
+    segment_label: "Unsegmented",
+    claims: 1,
+    submitted: 1,
+    paid: 0,
+    rejected: 0,
+    requested_amount: "100.00",
+    approved_amount: "100.00",
+    paid_amount: "0.00",
+    outstanding_amount: "100.00",
+    currencies: ["USD"],
+    recovery_rate_vs_requested: 0,
+    rejection_rate: 0,
+    average_payment_days: { days: null, sample_size: 0 },
+  },
+];
+
 function mockLoad(
   overview: AnalyticsOverview | null = OVERVIEW,
   monthly: AnalyticsMonthlyPoint[] = MONTHLY,
   yearly: AnalyticsYearlyPoint[] = YEARLY,
+  segments: AnalyticsSegmentRow[] = SEGMENTS,
 ) {
   mockedApiFetch.mockImplementation((url: string) => {
     if (url.startsWith("/analytics/overview")) {
@@ -156,6 +209,9 @@ function mockLoad(
     }
     if (url.startsWith("/analytics/yearly")) {
       return Promise.resolve({ data: yearly });
+    }
+    if (url.startsWith("/analytics/segments")) {
+      return Promise.resolve({ data: segments });
     }
     return Promise.reject(new Error(`Unexpected URL ${url}`));
   });
@@ -185,6 +241,20 @@ describe("AnalyticsPage", () => {
     expect(screen.getByText(/\+3 claims/)).toBeInTheDocument();
     expect(screen.getByText("Export overview CSV")).toBeInTheDocument();
     expect(screen.getByText("Broker performance")).toBeInTheDocument();
+  });
+
+  it("shows one row per segment plus the unsegmented row", async () => {
+    mockLoad();
+    render(<AnalyticsPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText("By segment")).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("Reefer")).toBeInTheDocument();
+    expect(screen.getByText("Dry Van")).toBeInTheDocument();
+    expect(screen.getByText("Unsegmented")).toBeInTheDocument();
+    expect(screen.getByText("41.67%")).toBeInTheDocument();
   });
 
   it("shows empty states when nothing exists", async () => {

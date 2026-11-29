@@ -19,6 +19,7 @@ import {
   formatAnalyticsRate,
   getAnalyticsOverview,
   getMonthlySeries,
+  getSegmentRows,
   getYearlySeries,
 } from "@/lib/claim-analytics";
 import { canExportReports, canViewAnalytics } from "@/lib/permissions";
@@ -26,6 +27,7 @@ import { formatMonthLabel } from "@/lib/reporting";
 import type {
   AnalyticsMonthlyPoint,
   AnalyticsOverview,
+  AnalyticsSegmentRow,
   AnalyticsYearlyPoint,
   Organization,
 } from "@/lib/types";
@@ -54,6 +56,9 @@ function AnalyticsContent({ org }: { org: Organization }) {
   const [yearly, setYearly] = useState<AnalyticsYearlyPoint[]>([]);
   const [yearlyLoading, setYearlyLoading] = useState(true);
   const [yearlyError, setYearlyError] = useState<string | null>(null);
+  const [segments, setSegments] = useState<AnalyticsSegmentRow[]>([]);
+  const [segmentsLoading, setSegmentsLoading] = useState(true);
+  const [segmentsError, setSegmentsError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [dateFrom, setDateFrom] = useState("");
@@ -64,6 +69,7 @@ function AnalyticsContent({ org }: { org: Organization }) {
     setOverviewLoading(true);
     setMonthlyLoading(true);
     setYearlyLoading(true);
+    setSegmentsLoading(true);
     const query =
       dateFrom || dateTo
         ? { from: dateFrom || undefined, to: dateTo || undefined }
@@ -115,6 +121,22 @@ function AnalyticsContent({ org }: { org: Organization }) {
       })
       .finally(() => {
         if (!cancelled) setYearlyLoading(false);
+      });
+    getSegmentRows(query)
+      .then((data) => {
+        if (!cancelled) setSegments(data);
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setSegmentsError(
+            error instanceof ApiRequestError
+              ? error.message
+              : "Could not load segment performance.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setSegmentsLoading(false);
       });
     return () => {
       cancelled = true;
@@ -390,6 +412,46 @@ function AnalyticsContent({ org }: { org: Organization }) {
                 />
               ))}
             </div>
+          )}
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader
+          title="By segment"
+          description="Recovery per transportation segment, plus claims recorded without a segment. Money is summed as recorded, with no currency conversion."
+        />
+        <CardBody>
+          {segmentsLoading ? (
+            <Spinner />
+          ) : segmentsError ? (
+            <Alert tone="error">{segmentsError}</Alert>
+          ) : (
+            <Table
+              headers={[
+                "Segment",
+                "Claims",
+                "Submitted",
+                "Paid",
+                "Requested",
+                "Paid amount",
+                "Recovery",
+              ]}
+            >
+              {segments.map((row) => (
+                <tr key={row.segment}>
+                  <TableCell>{row.segment_label}</TableCell>
+                  <TableCell>{row.claims}</TableCell>
+                  <TableCell>{row.submitted}</TableCell>
+                  <TableCell>{row.paid}</TableCell>
+                  <TableCell>{row.requested_amount}</TableCell>
+                  <TableCell>{row.paid_amount}</TableCell>
+                  <TableCell>
+                    {formatAnalyticsRate(row.recovery_rate_vs_requested)}
+                  </TableCell>
+                </tr>
+              ))}
+            </Table>
           )}
         </CardBody>
       </Card>

@@ -36,6 +36,7 @@ class ClaimResource extends JsonResource
             ] : null),
             'claim_category' => $this->claim_category->value,
             'claim_category_label' => $this->claim_category->label(),
+            'segment' => $this->segment,
             'description' => $this->description,
             'requested_amount' => $this->requested_amount,
             'accepted_amount' => $this->accepted_amount,

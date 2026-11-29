@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: ClaimTrail API
-  version: 3.0.0
+  version: 3.1.0
   description: >
     Multi-tenant transportation revenue recovery API. Milestones 1, 2,
     3, and 4 cover authentication, organizations, members, invitations,
@@ -1769,6 +1769,12 @@ paths:
           in: query
           schema:
             $ref: "#/components/schemas/ClaimCategory"
+        - name: segment
+          in: query
+          description: Only claims in this transportation segment
+          schema:
+            type: string
+            enum: [dry_van, reefer, flatbed, tanker, intermodal, ltl]
         - name: shipment_id
           in: query
           schema: { type: string, format: uuid }
@@ -6972,6 +6978,117 @@ paths:
                     items:
                       $ref: "#/components/schemas/RegionalWorkflowTemplate"
         "404": { $ref: "#/components/responses/NotFound" }
+  /segments:
+    get:
+      tags: [Segments]
+      summary: Transportation segment profiles
+      description: >-
+        Every seeded transportation segment profile with the
+        organization's resolved configuration and its own
+        demand summary. The profiles are in-app operational
+        definitions, not market research, and the summary
+        counts only this organization's recorded signals. Any
+        member may read it.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+      responses:
+        "200":
+          description: Segment profiles and demand summary
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/SegmentsShow"
+        "404": { $ref: "#/components/responses/NotFound" }
+  /segments/{segment}:
+    put:
+      tags: [Segments]
+      summary: Update one segment's configuration
+      description: >-
+        Update the organization's configuration for one
+        segment: whether it operates in it, its interest, the
+        charge categories it covers (only narrowing the seeded
+        list), its evidence requirements, and its default
+        submission window. Only the keys sent are changed;
+        sending a key as null clears it so the value falls back
+        to the seeded profile. Needs manage-organization; no
+        plan gate. Writes an audit row
+        organization.segment_settings_updated.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: segment
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [dry_van, reefer, flatbed, tanker, intermodal, ltl]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                operates: { type: boolean, nullable: true }
+                interest: { type: string, enum: [operating, interested, evaluating, not_interested], nullable: true }
+                charge_categories:
+                  type: array
+                  nullable: true
+                  items:
+                    $ref: "#/components/schemas/ClaimCategory"
+                evidence:
+                  type: array
+                  nullable: true
+                  items:
+                    type: object
+                    required: [document_category]
+                    properties:
+                      document_category:
+                        type: string
+                        enum: [bill_of_lading, proof_of_delivery, rate_confirmation, arrival_departure_record, appointment_confirmation, broker_communication, driver_photo, receipt, lumper_receipt, other]
+                      min_files: { type: integer, minimum: 1, maximum: 10 }
+                      is_required: { type: boolean }
+                deadline_days: { type: integer, minimum: 1, maximum: 180, nullable: true }
+      responses:
+        "200":
+          description: Updated segment configuration
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/SegmentProfile"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /segments/workflows:
+    get:
+      tags: [Segments]
+      summary: Segment workflow templates
+      description: >-
+        The segment workflow templates: one per seeded segment,
+        with whether this organization already installed each
+        one. Installing uses POST
+        /workflows/templates/{key}/install. Any member may read
+        it.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+      responses:
+        "200":
+          description: Segment workflow templates
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SegmentWorkflowTemplate"
+        "404": { $ref: "#/components/responses/NotFound" }
   /reconciliation/by-category:
     get:
       tags: [Reconciliation]
@@ -7294,6 +7411,41 @@ paths:
                   data:
                     $ref: "#/components/schemas/AnalyticsOverview"
         "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /analytics/segments:
+    get:
+      tags: [Analytics]
+      summary: Segment performance
+      description: >-
+        One row per seeded transportation segment, including
+        segments with no claims in the range, plus an
+        unsegmented row for claims recorded without a segment.
+        Money is summed as recorded, with no conversion.
+        Query: from, to (dates, default last 12 months).
+        Requires view-analytics; Free plan refused with 402.
+      parameters:
+        - $ref: "#/components/parameters/OrganizationHeader"
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: Segment performance rows
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AnalyticsSegmentRow"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "402": { $ref: "#/components/responses/PlanLimitExceeded" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
   /analytics/brokers:
     get:
@@ -12798,6 +12950,11 @@ components:
         claim_category:
           $ref: "#/components/schemas/ClaimCategory"
         claim_category_label: { type: string }
+        segment:
+          type: string
+          nullable: true
+          enum: [dry_van, reefer, flatbed, tanker, intermodal, ltl]
+          description: "The transportation segment the claim is about, or null when no segment was recorded."
         description: { type: string, nullable: true }
         requested_amount: { type: string, description: Decimal string }
         accepted_amount: { type: string, nullable: true, description: Decimal string, set only on acceptance }
@@ -12853,6 +13010,11 @@ components:
         shipment_event_id: { type: string, format: uuid, nullable: true }
         claim_category:
           $ref: "#/components/schemas/ClaimCategory"
+        segment:
+          type: string
+          nullable: true
+          enum: [dry_van, reefer, flatbed, tanker, intermodal, ltl]
+          description: "The transportation segment the claim is about. Its category must be one the segment covers, and its default submission window comes from the segment when no explicit deadline was given."
         description: { type: string, maxLength: 5000, nullable: true }
         requested_amount: { type: number, minimum: 0.01 }
         currency: { type: string, minLength: 3, maxLength: 3, nullable: true }
@@ -14219,6 +14381,14 @@ components:
             category:
               $ref: "#/components/schemas/ClaimCategory"
             category_label: { type: string }
+    AnalyticsSegmentRow:
+      type: object
+      allOf:
+        - $ref: "#/components/schemas/AnalyticsPerformanceRow"
+        - type: object
+          properties:
+            segment: { type: string, enum: [dry_van, reefer, flatbed, tanker, intermodal, ltl, unsegmented] }
+            segment_label: { type: string }
     AnalyticsMonthlyPoint:
       type: object
       properties:
@@ -14705,6 +14875,80 @@ components:
         country: { type: string, nullable: true }
         currency: { type: string, nullable: true }
         region_notes: { type: string, nullable: true }
+        installed: { type: boolean }
+    SegmentProfile:
+      type: object
+      description: >-
+        One transportation segment profile: a seeded in-app
+        operational definition merged with the organization's
+        own recorded configuration. Not market research.
+      properties:
+        key: { type: string, enum: [dry_van, reefer, flatbed, tanker, intermodal, ltl] }
+        name: { type: string }
+        description: { type: string }
+        detention_pattern: { type: string }
+        operates: { type: boolean }
+        interest: { type: string, enum: [operating, interested, evaluating, not_interested], nullable: true }
+        charge_categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClaimCategory"
+        evidence:
+          type: array
+          items:
+            type: object
+            properties:
+              document_category: { type: string }
+              min_files: { type: integer }
+              is_required: { type: boolean }
+        deadline_days: { type: integer }
+        sources:
+          type: object
+          description: "Where each resolved value came from: organization or seeded"
+          additionalProperties: { type: string }
+    SegmentsShow:
+      type: object
+      properties:
+        segments:
+          type: array
+          items:
+            $ref: "#/components/schemas/SegmentProfile"
+        summary:
+          type: object
+          description: "This organization's own recorded demand signals; nothing is aggregated across organizations."
+          properties:
+            total: { type: integer }
+            operating: { type: integer }
+            interested: { type: integer }
+            evaluating: { type: integer }
+            not_interested: { type: integer }
+            unrecorded: { type: integer }
+        interests:
+          type: array
+          items: { type: string }
+        note: { type: string }
+    SegmentWorkflowTemplate:
+      type: object
+      properties:
+        key: { type: string, enum: [dry_van_detention_documentation, reefer_detention_documentation, flatbed_detention_documentation, tanker_detention_documentation, intermodal_detention_documentation, ltl_detention_documentation] }
+        name: { type: string }
+        description: { type: string }
+        scope: { type: string, enum: [segment] }
+        claim_category:
+          $ref: "#/components/schemas/ClaimCategory"
+        claim_category_label: { type: string }
+        trigger: { type: string }
+        trigger_label: { type: string }
+        conditions:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkflowCondition"
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkflowStep"
+        segment: { type: string, nullable: true }
+        segment_notes: { type: string, nullable: true }
         installed: { type: boolean }
     WorkflowRunStep:
       type: object

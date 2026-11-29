@@ -206,7 +206,7 @@ class RevenueRecoveryTest extends TestCase
             ->json('data');
 
         $this->assertSame(
-            ['eu_detention_documentation', 'fuel_surcharge_recovery', 'lumper_recovery', 'storage_recovery', 'toll_recovery', 'uk_detention_documentation', 'us_detention_documentation'],
+            ['dry_van_detention_documentation', 'eu_detention_documentation', 'flatbed_detention_documentation', 'fuel_surcharge_recovery', 'intermodal_detention_documentation', 'ltl_detention_documentation', 'lumper_recovery', 'reefer_detention_documentation', 'storage_recovery', 'tanker_detention_documentation', 'toll_recovery', 'uk_detention_documentation', 'us_detention_documentation'],
             collect($templates)->pluck('key')->sort()->values()->all(),
         );
         $this->assertSame('Lumper', collect($templates)->firstWhere('key', 'lumper_recovery')['claim_category_label']);

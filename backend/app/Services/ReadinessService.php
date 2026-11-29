@@ -7,6 +7,7 @@ use App\Models\Claim;
 use App\Models\ClaimRequirement;
 use App\Models\ClaimStatusHistory;
 use App\Models\EvidenceRequirement;
+use App\Models\Organization;
 use App\Models\User;
 use App\ReadinessStatus;
 use Illuminate\Support\Facades\DB;
@@ -28,9 +29,21 @@ use Illuminate\Validation\ValidationException;
  * names a document category needs min_files files of that
  * category attached (default 1) before the category counts
  * as collected.
+ *
+ * A claim in a transportation segment (v3.1.0) also counts
+ * the segment's resolved evidence requirements: the seeded
+ * segment profile merged with the organization's own segment
+ * configuration. Segment requirements are computed, not
+ * stored — they come from SegmentService at check time, so
+ * changing a segment's configuration changes the next
+ * readiness check without rewriting stored rows.
  */
 class ReadinessService
 {
+    public function __construct(
+        protected SegmentService $segments,
+    ) {}
+
     /**
      * Applicable requirements, cached per organization and
      * event category for the life of this service instance.
@@ -70,6 +83,31 @@ class ReadinessService
     public function compute(Claim $claim): array
     {
         $requirements = $this->applicableRequirements($claim);
+
+        // Segment requirements (v3.1.0): a claim in a segment
+        // also counts the segment's resolved evidence list.
+        // They arrive as unsaved EvidenceRequirement models so
+        // the minimums logic below treats them exactly like
+        // stored requirements; when both name the same
+        // category, the larger min_files wins, as before.
+        if ($claim->segment !== null && $claim->segment !== '') {
+            $organization = $claim->organization
+                ?? Organization::find($claim->organization_id);
+
+            $segmentRequirements = collect(
+                $organization !== null
+                    ? $this->segments->effectiveEvidence($claim->segment, $organization)
+                    : []
+            )->map(fn (array $item) => new EvidenceRequirement([
+                'organization_id' => $claim->organization_id,
+                'claim_category' => $claim->claim_category,
+                'document_category' => $item['document_category'],
+                'is_required' => (bool) $item['is_required'],
+                'min_files' => (int) $item['min_files'],
+            ]));
+
+            $requirements = $requirements->concat($segmentRequirements);
+        }
 
         $minimums = [];
         $requiredFlags = [];

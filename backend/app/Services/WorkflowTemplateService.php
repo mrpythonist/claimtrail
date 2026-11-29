@@ -11,18 +11,20 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Built-in workflow templates (v2.1.2 expense recovery,
- * v3.0.0 regional).
+ * v3.0.0 regional, v3.1.0 segment).
  *
  * A template is a ready-made workflow, defined in
- * config/expense-workflows.php (one per charge category) or
- * config/regional-workflows.php (one per region). Installing
- * one creates an ordinary workflow the organization can then
- * edit, deactivate, or delete like any other: the template is
- * only a starting point. An organization installs a template
- * at most once while the installed workflow stays active;
- * deactivating or deleting it frees the template to install
- * again. The template_key on the workflow records where it
- * came from, so the list endpoint can mark installed templates.
+ * config/expense-workflows.php (one per charge category),
+ * config/regional-workflows.php (one per region), or
+ * config/segment-workflows.php (one per transportation
+ * segment). Installing one creates an ordinary workflow the
+ * organization can then edit, deactivate, or delete like any
+ * other: the template is only a starting point. An
+ * organization installs a template at most once while the
+ * installed workflow stays active; deactivating or deleting
+ * it frees the template to install again. The template_key on
+ * the workflow records where it came from, so the list
+ * endpoint can mark installed templates.
  */
 class WorkflowTemplateService
 {
@@ -41,6 +43,26 @@ class WorkflowTemplateService
 
         foreach (config('regional-workflows', []) as $key => $template) {
             $templates[] = $this->present($key, $template, 'regional');
+        }
+
+        foreach (config('segment-workflows', []) as $key => $template) {
+            $templates[] = $this->present($key, $template, 'segment');
+        }
+
+        return $templates;
+    }
+
+    /**
+     * Every segment template, enriched with labels.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function segmentTemplates(): array
+    {
+        $templates = [];
+
+        foreach (config('segment-workflows', []) as $key => $template) {
+            $templates[] = $this->present($key, $template, 'segment');
         }
 
         return $templates;
@@ -82,6 +104,12 @@ class WorkflowTemplateService
             return $this->present($key, $template, 'regional');
         }
 
+        $template = config('segment-workflows.'.$key);
+
+        if (is_array($template)) {
+            return $this->present($key, $template, 'segment');
+        }
+
         return null;
     }
 
@@ -99,6 +127,12 @@ class WorkflowTemplateService
         }
 
         $template = config('regional-workflows.'.$key);
+
+        if (is_array($template)) {
+            return $template;
+        }
+
+        $template = config('segment-workflows.'.$key);
 
         return is_array($template) ? $template : null;
     }
@@ -195,6 +229,14 @@ class WorkflowTemplateService
             $presented['country'] = $template['country'] ?? null;
             $presented['currency'] = $template['currency'] ?? null;
             $presented['region_notes'] = $template['region_notes'] ?? null;
+        }
+
+        // Segment templates carry the segment they belong to
+        // and the operational differences that make them
+        // segment-specific: the evidence and notice window.
+        if ($scope === 'segment') {
+            $presented['segment'] = $template['segment'] ?? null;
+            $presented['segment_notes'] = $template['segment_notes'] ?? null;
         }
 
         return $presented;

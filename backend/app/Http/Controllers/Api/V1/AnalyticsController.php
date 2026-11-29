@@ -135,6 +135,21 @@ class AnalyticsController extends Controller
     }
 
     /**
+     * Segment performance (v3.1.0), one row per seeded
+     * segment plus an unsegmented row. Same readers and the
+     * same plan gate as the other analytics endpoints.
+     */
+    public function segments(Request $request): JsonResponse
+    {
+        $organization = $this->authorizeRead($request);
+        $range = $this->validateRange($request);
+
+        return response()->json([
+            'data' => $this->analytics->segments($organization, $range['from'], $range['to']),
+        ]);
+    }
+
+    /**
      * One series point per month in the range.
      */
     public function monthly(Request $request): JsonResponse

@@ -3,6 +3,37 @@
 All notable changes to ClaimTrail are documented here. The format follows
 Keep a Changelog, and the project follows semantic versioning.
 
+## [3.1.0] - 2026-11-29
+
+Phase 8, Market Expansion: transportation segments. Six
+seeded segment profiles (dry van, reefer, flatbed, tanker,
+intermodal, LTL) with applicable charge categories,
+evidence requirements with minimum file counts, and a
+default submission window each; per-segment
+configuration an organization may narrow; demand signals
+the organization records about itself (operates in /
+interested / evaluating / not interested) with a summary
+counting only that organization's signals; one workflow
+template per segment installable through the existing
+template endpoint; claims carry a segment, with the
+segment's configuration driving the allowed categories,
+the evidence readiness check, and the default deadline;
+and segment-filtered analytics (one row per segment plus
+an unsegmented row). Honest limits, stated everywhere:
+segment profiles are in-app operational definitions, NOT
+market research — no interviews, customers, survey
+results, or demand figures went into them, and the only
+real validation remains the Phase 0 work (dispatch
+agencies and 2–20-truck reefer/spot fleets; interviews
+deferred; no pilot customer recruited); still no
+submission channel — the app never sends a claim package
+to a broker; billing still runs on the mock provider;
+no real mailer; no live DNS/TLS provisioning; no malware
+scanning; Sanctum tokens never expire and the token lives
+in localStorage; no carrier deletion; no live third-party
+provider is wired; no live FX rates; no translation
+service or machine translation.
+
 ## [3.0.0] - 2026-11-29
 
 Phase 8, Market Expansion (the FIRST version of Phase

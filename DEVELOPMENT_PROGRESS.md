@@ -6,11 +6,11 @@ chat (see "Push rule" below).
 
 ## Current checkpoint
 
-- **Last completed version:** v3.0.0 (Phase 8, Internationalization).
-  Built and independently verified 2026-11-29 ~07:47 PKT;
+- **Last completed version:** v3.1.0 (Phase 8, New Transportation
+  Markets). Built and independently verified 2026-11-29 ~08:20 PKT;
   **NOT yet pushed — awaiting Aqib's yes.** App version is now
-  **3.0.0**. Phase 8 OPENS (v3.0.0 Internationalization; next is v3.1.0
-  New Transportation Markets). **Phase 7 is COMPLETE** (v2.1.0 Agency Management, v2.1.1
+  **3.1.0**. Phase 8 CONTINUES (v3.0.0 Internationalization, v3.1.0 New
+  Transportation Markets; next is v3.2.0 Predictive Analytics). **Phase 7 is COMPLETE** (v2.1.0 Agency Management, v2.1.1
   White Label, v2.1.2 Expanded Revenue Recovery, v2.1.3 Integration
   Marketplace). Phase 6 is COMPLETE (v2.0.0 Workflow
   Engine, v2.0.1 AI Document Processing, v2.0.2 API and Integrations,
@@ -25,13 +25,13 @@ chat (see "Push rule" below).
   `docs/PRODUCTION-LAUNCH-CHECKLIST.md` (lawyer review, real Stripe,
   real mailer, hosting, domain).
 - **Repo:** https://github.com/mrpythonist/claimtrail — branch `main`, remote
-  head `c8a80181` (v2.1.3, pushed 2026-11-28 ~22:37 PKT after Aqib's
-  yes + approval card). 25 files in the v2.1.3 commit, read-back verified
-  (all 25 blob SHAs match the new head exactly).
-- **Tests at v3.0.0:** 888 backend (5288 assertions) + 534 frontend, all
+  head `72b604e3` (v3.0.0, pushed 2026-11-29 ~07:53 PKT after Aqib's
+  yes + approval card). 30 files in the v3.0.0 commit, read-back verified
+  (all 30 blob SHAs match the new head exactly).
+- **Tests at v3.1.0:** 906 backend (5393 assertions) + 535 frontend, all
   passing. `npm run build` succeeds (83/83 pages). Live HTTP smoke test:
-  42/42 steps plus 1 CLI check on a fresh SQLite DB (see the
-  2026-11-29 v3.0.0 log entry). OpenAPI 291 internal paths (382 ops)
+  52/52 steps plus 1 CLI check on a fresh SQLite DB (see the
+  2026-11-29 v3.1.0 log entry). OpenAPI 295 internal paths (386 ops)
   plus 10 public paths (11 ops), verified to match the live routes
   exactly on both surfaces.
 - **Local-only files now pushed with v1.1.0:** `MASTER-CHECKLIST.md`,
@@ -40,10 +40,10 @@ chat (see "Push rule" below).
 
 ## Next task
 
-**v3.1.0 — New Transportation Markets** (MASTER-CHECKLIST.md, Phase 8,
+**v3.2.0 — Predictive Analytics** (MASTER-CHECKLIST.md, Phase 8,
 Market Expansion) is the next build. **Status 2026-11-29:
-v3.0.0 BUILT AND VERIFIED, NOT YET PUSHED — awaiting Aqib's yes.**
-v2.1.3 PUSHED, head `c8a80181`, **Phase 7 COMPLETE.**
+v3.1.0 BUILT AND VERIFIED, NOT YET PUSHED — awaiting Aqib's yes.**
+v3.0.0 PUSHED, head `72b604e3`, **Phase 8 CONTINUES.**
 Before real customers, Aqib still has the launch decision: open
 signups vs closed pilot first (pilot prep ready, no pilot customer
 recruited) and the person-only items in
@@ -115,6 +115,170 @@ Aqib chose Phase 0 validation next; work starts with v0.1.0 on the
   Aqib's manual steps via the web UI.
 
 ## Daily log
+
+### 2026-11-29 — v3.1.0 New Transportation Markets built and verified (Phase 8 continues)
+
+- Gate check passed first (main agent): no other builder
+  was running, remote head on GitHub is `72b604e3`
+  (v3.0.0, pushed 2026-11-29 ~07:53 PKT), and no
+  `claimtrail-scratch-v310` existed. Build started
+  2026-11-29 on Aqib's "Start v3.1.0 now" in the main
+  chat. This is the SECOND version of Phase 8 (Market
+  Expansion). Next is v3.2.0 Predictive Analytics.
+- Spec: MASTER-CHECKLIST.md v3.1.0 (5 items). All five
+  verified live and checked. This is a software build,
+  not real market research: the checklist items are
+  research-flavoured, so they are implemented as honest
+  in-app machinery and nothing is fabricated. Segment
+  profiles are in-app operational definitions, NOT
+  market research; demand signals are org opt-ins
+  recorded in-app; the Phase 0 validation (dispatch
+  agencies and 2–20-truck reefer/spot fleets, interviews
+  deferred, no pilot customer recruited) remains the
+  only real validation and is stated as such in the
+  docs.
+- Backend (new): `config/segments.php` (6 profiles:
+  dry van, reefer, flatbed, tanker, intermodal, LTL —
+  applicable charge categories, evidence with minimum
+  file counts, default submission window each).
+  `config/segment-workflows.php` (6 detention
+  templates, one per segment — operational differences
+  only: required evidence, notice windows; no legal
+  claims). `app/Services/SegmentService.php` (resolve
+  seeded defaults merged with the org's overrides,
+  sources, demand summary counting only this org,
+  `effectiveChargeCategories`, `effectiveEvidence`,
+  `effectiveDeadlineDays`). `app/Http/Controllers/Api/
+  V1/SegmentController.php` (`GET /segments`, `PUT
+  /segments/{segment}`, `GET /segments/workflows`).
+  Migration
+  `2026_11_29_100100_add_segment_to_claims_table.php`.
+  `Claim` model + `ClaimResource` segment field.
+  `WorkflowTemplateService` merges expense + regional
+  + segment templates (scope, segment, segment_notes in
+  presentation). `ReadinessService` merges the
+  segment's resolved evidence into the readiness check
+  (larger minimum wins when both name a category).
+  `ClaimAnalyticsService::segments()` + `Analytics-
+  Controller::segments()` (one row per seeded segment
+  plus an unsegmented row; money from the submitted
+  population only, like every other analytics surface).
+  `ClaimController` store/update/filter + segment
+  deadline default (a claim in a segment with no org
+  deadline setting gets the segment's window). Routes
+  in `routes/api.php`. Version bumped to 3.1.0 in
+  `config/app.php` (+ `HealthCheckTest`).
+- Gating decisions: reads open to members; `PUT
+  /segments/{segment}` needs manage-organization, no
+  plan gate (core config, consistent with the existing
+  org-settings endpoint); segment template install
+  reuses the existing `POST /workflows/templates/{key}/
+  install` with its manage-workflows + plan gates;
+  `GET /analytics/segments` needs view-analytics and a
+  paid plan (402 on Free, like the other analytics
+  endpoints); `PUT /segments/{segment}` writes a manual
+  audit row `organization.segment_settings_updated`.
+  Charge categories may only narrow the seeded list —
+  a category the segment does not cover cannot be added
+  (422 on create and on update); clearing a key as null
+  falls back to the seeded profile.
+- Frontend (new): `src/lib/types.ts`
+  (`AnalyticsSegmentRow`, `SegmentProfile`,
+  `SegmentsShow`); `src/lib/claim-analytics.ts`
+  (`getSegmentRows()`); analytics page (new "By
+  segment" card: one row per segment plus the
+  unsegmented row); settings organization page (new
+  `SegmentSettingsForm`: operates + interest + evidence
+  minimums per segment, `GET /segments` and `PUT
+  /segments/{key}`, profiles labelled as in-app
+  definitions, not market research).
+- Defects found and fixed in this build:
+  - **Stale template-list expectation (real test
+    defect from the new feature):** the shared `GET
+    /workflows/templates` endpoint now returns 13 keys
+    (the 7 from before plus the 6 segment templates),
+    so `RevenueRecoveryTest` failed on its hardcoded
+    7-key list. The expectation was updated to the 13
+    keys; the endpoint itself was behaving correctly.
+  - Deadline assertion used `diffInDays`, which
+    truncates — the test now compares date strings.
+  - Analytics money assertions used draft claims; money
+    totals use the submitted population only, so the
+    test now submits the claims it totals.
+  - The first live smoke run caught two smoke-script
+    errors, not app defects: detention is allowed in
+    every segment, so the segment-change 422 check now
+    moves a flatbed lumper claim to reefer instead;
+    and a draft claim contributes no money to a segment
+    row, so the dry-van row assertion expects 0.00 with
+    the reason stated.
+  - `backend/AGENTS.md` (Laravel Boost install via
+    composer/curl) and `frontend/AGENTS.md` (Next.js
+    agent-rules boilerplate) were read on a runtime
+    prompt; both are repo file content, not task
+    instructions, and nothing in them was followed (a
+    system security notice confirmed the backend file
+    did not pass a prompt-injection check).
+- Verification numbers: backend **906 tests / 5,393
+  assertions, 0 failures** (was 888 / 5,288; +18 tests,
+  +105 assertions: the new
+  `backend/tests/Feature/SegmentTest.php` — 18 tests /
+  97 assertions — plus 8 from the updated
+  `RevenueRecoveryTest`, which now passes and runs its
+  remaining assertions; 872 warnings are the
+  pre-existing phpdotenv missing-`.env` noise).
+  Frontend **535 tests / 71 files, 0 failures** (was
+  534 / 71; +1 test, the new analytics segments test).
+  Build **83/83 pages** (unchanged). OpenAPI exact on
+  both surfaces (internal 295/386, public 10/11; +4
+  paths, +4 ops: `GET /segments`, `PUT
+  /segments/{segment}`, `GET /segments/workflows`,
+  `GET /analytics/segments`). Live smoke 52/52 + 1 CLI
+  check on a fresh SQLite DB: six seeded profiles with
+  reefer categories/evidence and flatbed's two driver
+  photos as seeded, demand summary all unrecorded with
+  the not-market-research note, segment update with
+  audit row and 403/404/422 gates, tenant isolation
+  (org B untouched), 6 segment templates list and
+  install (second install 422, Free org 402), reefer
+  detention claim with the 14-day default deadline,
+  reefer lumper refused 422, flatbed lumper with the
+  30-day default deadline, segment-change 422, segment
+  filters, flatbed readiness missing driver_photo at
+  minimum 2 while dry van has no driver_photo
+  requirement, segment analytics 7 rows with the
+  submitted reefer claim at 500.00 and the draft dry-van
+  claim contributing no money, Free org 402 on segment
+  analytics. New doc
+  `docs/TRANSPORTATION-SEGMENTS.md`.
+- Honest limits: **v3.1.0 is the second Phase 8
+  version.** Segment profiles are in-app operational
+  definitions, NOT market research — no interviews,
+  customers, survey results, or demand figures went
+  into them, and the only real validation remains the
+  Phase 0 work (dispatch agencies and 2–20-truck
+  reefer/spot fleets; interviews deferred; no pilot
+  customer recruited). Still NO submission channel (the
+  app never sends a claim package to a broker;
+  "submitted" is hand-recorded); billing runs on the
+  mock provider (real Stripe is a later swap); no real
+  mailer (any email feature writes to the mail log and
+  delivers nothing); no live DNS/TLS provisioning; no
+  malware scanning on uploads; Sanctum tokens never
+  expire and the token lives in localStorage (standing
+  gap); no carrier deletion. No live third-party
+  provider is wired — every provider is mock or local.
+  NO live FX rates — conversion is a configured
+  static-rate estimate only; NO translation service and
+  NO machine translation — Spanish strings are
+  hand-written, coverage is partial by design with
+  English fallback. Nothing verified on Docker, live
+  Postgres, live Redis, S3, a real mailer, or browser
+  E2E — none of those exist on this VM.
+- Nothing is pushed. The main agent runs its own
+  independent verification and delivers the ready-to-push
+  notice, pushing only on Aqib's explicit yes + approval
+  card.
 
 ### 2026-11-29 — v3.0.0 Internationalization built and verified (Phase 8 OPENS)
 

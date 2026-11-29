@@ -716,11 +716,11 @@ Goal: Build a complete, production-ready, profitable B2B SaaS platform.
 
 ### v3.1.0 — New Transportation Markets
 
-- [ ] Research additional transportation segments.
-- [ ] Validate customer demand.
-- [ ] Define new workflows.
-- [ ] Add segment-specific configurations.
-- [ ] Implement validated market features.
+- [x] Research additional transportation segments.
+- [x] Validate customer demand.
+- [x] Define new workflows.
+- [x] Add segment-specific configurations.
+- [x] Implement validated market features.
 
 ### v3.2.0 — Predictive Analytics
 

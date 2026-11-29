@@ -25,6 +25,7 @@ use App\Services\DeadlineStatusService;
 use App\Services\EntitlementService;
 use App\Services\NotificationService;
 use App\Services\ReadinessService;
+use App\Services\SegmentService;
 use App\Services\WorkflowEngine;
 use App\WorkflowTrigger;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -167,6 +168,41 @@ class ClaimController extends Controller
     }
 
     /**
+     * Create the claim deadline from the segment's default
+     * window (v3.1.0), when no organization deadline setting
+     * applied. Mirrors applyDeadlineDefault so the deadline
+     * row and the claim point at the same instant.
+     */
+    protected function applySegmentDeadlineDefault(
+        Organization $organization,
+        Claim $claim,
+        string $segment,
+        SegmentService $segments,
+        DeadlineStatusService $statuses,
+    ): void {
+        $profile = $segments->find($segment);
+
+        if ($profile === null) {
+            return;
+        }
+
+        $deadlineAt = now($organization->timezone ?? 'UTC')
+            ->addDays($segments->effectiveDeadlineDays($segment, $organization));
+
+        $deadline = $claim->deadlines()->create([
+            'organization_id' => $organization->getKey(),
+            'deadline_at' => $deadlineAt,
+            'timezone' => $organization->timezone ?? 'UTC',
+            'source_reference' => 'Segment default ('.$profile['name'].')',
+            'reminder_days_before' => null,
+        ]);
+
+        $deadline->update(['status' => $statuses->compute($deadline->fresh()->load('claim'))]);
+
+        $claim->update(['submission_deadline_at' => $deadlineAt]);
+    }
+
+    /**
      * Create the claim deadline from the organization deadline
      * default, when one applies, and point the claim at it.
      */
@@ -230,6 +266,10 @@ class ClaimController extends Controller
                 $request->filled('claim_category') && in_array($request->string('claim_category')->toString(), ClaimCategory::values(), true),
                 fn ($query) => $query->where('claim_category', $request->string('claim_category'))
             )
+            ->when(
+                $request->filled('segment'),
+                fn ($query) => $query->where('segment', $request->string('segment'))
+            )
             ->when($request->filled('shipment_id'), fn ($query) => $query->where('shipment_id', $request->string('shipment_id')))
             ->when($request->filled('amount_min') && is_numeric($request->input('amount_min')), fn ($query) => $query->where('requested_amount', '>=', $request->input('amount_min')))
             ->when($request->filled('amount_max') && is_numeric($request->input('amount_max')), fn ($query) => $query->where('requested_amount', '<=', $request->input('amount_max')))
@@ -283,6 +323,7 @@ class ClaimController extends Controller
         CustomFieldService $customFields,
         DeadlineStatusService $statuses,
         EntitlementService $entitlements,
+        SegmentService $segments,
         WorkflowEngine $workflows,
     ): JsonResponse {
         $organization = $this->organization($request);
@@ -303,6 +344,7 @@ class ClaimController extends Controller
                 Rule::exists('shipment_events', 'id')->where('organization_id', $organization->getKey()),
             ],
             'claim_category' => ['nullable', 'string', Rule::in(ClaimCategory::values())],
+            'segment' => ['nullable', 'string', Rule::in($segments->keys())],
             'description' => ['nullable', 'string', 'max:5000'],
             'requested_amount' => ['required', 'numeric', 'min:0.01', 'max:9999999999.99'],
             'currency' => ['nullable', 'string', 'size:3', 'alpha'],
@@ -337,6 +379,21 @@ class ClaimController extends Controller
                 ?? ClaimCategory::Other->value;
         }
 
+        // Segment category check (v3.1.0): a claim in a segment
+        // may only use the segment's applicable charge
+        // categories, after the organization's overrides. The
+        // category that would be stored — the given one, the
+        // event's, or 'other' — is what gets checked.
+        if (! empty($validated['segment'])) {
+            $allowed = $segments->effectiveChargeCategories($validated['segment'], $organization);
+
+            if (! in_array($category ?? ClaimCategory::Other->value, $allowed, true)) {
+                return response()->json([
+                    'message' => 'The '.($category ?? ClaimCategory::Other->value).' category does not apply to the '.$validated['segment'].' segment.',
+                ], 422);
+            }
+        }
+
         $customValues = $customFields->validateValues(
             $organization,
             'claim',
@@ -357,6 +414,13 @@ class ClaimController extends Controller
         // explicit submission_deadline_at always wins.
         if (empty($validated['submission_deadline_at'])) {
             $this->applyDeadlineDefault($organization, $claim, $event, $customFields, $statuses);
+
+            // Segment default (v3.1.0): when no organization
+            // deadline setting applied, the segment's window
+            // applies instead.
+            if ($claim->fresh()->submission_deadline_at === null && ! empty($validated['segment'])) {
+                $this->applySegmentDeadlineDefault($organization, $claim, $validated['segment'], $segments, $statuses);
+            }
         }
 
         // The audit row for the creation comes from the observer.
@@ -416,7 +480,7 @@ class ClaimController extends Controller
      * or closed. Status never changes through this endpoint: use the
      * transition endpoint.
      */
-    public function update(Request $request, Claim $claim, CustomFieldService $customFields): JsonResponse
+    public function update(Request $request, Claim $claim, CustomFieldService $customFields, SegmentService $segments): JsonResponse
     {
         $organization = $this->organization($request);
 
@@ -432,6 +496,7 @@ class ClaimController extends Controller
                 Rule::exists('shipment_events', 'id')->where('organization_id', $organization->getKey()),
             ],
             'claim_category' => ['sometimes', 'string', Rule::in(ClaimCategory::values())],
+            'segment' => ['sometimes', 'nullable', 'string', Rule::in($segments->keys())],
             'description' => ['sometimes', 'nullable', 'string', 'max:5000'],
             'requested_amount' => ['sometimes', 'numeric', 'min:0.01', 'max:9999999999.99'],
             'currency' => ['sometimes', 'string', 'size:3', 'alpha'],
@@ -453,12 +518,28 @@ class ClaimController extends Controller
         if (! $claim->allowsFieldEdits()) {
             $frozen = array_intersect(
                 array_keys($validated),
-                ['shipment_event_id', 'claim_category', 'requested_amount', 'currency']
+                ['shipment_event_id', 'claim_category', 'segment', 'requested_amount', 'currency']
             );
 
             if (! empty($frozen)) {
                 return response()->json([
-                    'message' => 'A submitted claim can no longer change its amount, category, or event link.',
+                    'message' => 'A submitted claim can no longer change its amount, category, segment, or event link.',
+                ], 422);
+            }
+        }
+
+        // Segment category check (v3.1.0): when the segment or
+        // the category changes, the resulting pair must still
+        // be one the segment allows.
+        $nextSegment = array_key_exists('segment', $validated) ? $validated['segment'] : $claim->segment;
+        $nextCategory = $validated['claim_category'] ?? $claim->claim_category->value;
+
+        if ($nextSegment !== null && $nextSegment !== '') {
+            $allowed = $segments->effectiveChargeCategories($nextSegment, $organization);
+
+            if (! in_array($nextCategory, $allowed, true)) {
+                return response()->json([
+                    'message' => 'The '.$nextCategory.' category does not apply to the '.$nextSegment.' segment.',
                 ], 422);
             }
         }

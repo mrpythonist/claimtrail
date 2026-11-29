@@ -1802,6 +1802,45 @@ export interface AnalyticsEventTypeRow extends AnalyticsPerformanceRow {
   category_label: string;
 }
 
+/** One segment row from GET /analytics/segments (v3.1.0). */
+export interface AnalyticsSegmentRow extends AnalyticsPerformanceRow {
+  segment: string;
+  segment_label: string;
+}
+
+/** One transportation segment profile from GET /segments (v3.1.0). */
+export interface SegmentProfile {
+  key: string;
+  name: string;
+  description: string;
+  detention_pattern: string;
+  operates: boolean;
+  interest: string | null;
+  charge_categories: string[];
+  evidence: {
+    document_category: string;
+    min_files: number;
+    is_required: boolean;
+  }[];
+  deadline_days: number;
+  sources: Record<string, string>;
+}
+
+/** The segment surface from GET /segments (v3.1.0). */
+export interface SegmentsShow {
+  segments: SegmentProfile[];
+  summary: {
+    total: number;
+    operating: number;
+    interested: number;
+    evaluating: number;
+    not_interested: number;
+    unrecorded: number;
+  };
+  interests: string[];
+  note: string;
+}
+
 /** One monthly series point from GET /analytics/monthly (v1.5.1). */
 export interface AnalyticsMonthlyPoint {
   month: string;

@@ -7,6 +7,7 @@ import type {
   AnalyticsExportType,
   AnalyticsMonthlyPoint,
   AnalyticsOverview,
+  AnalyticsSegmentRow,
   AnalyticsYearlyPoint,
   CarrierFinancialReport,
 } from "./types";
@@ -138,6 +139,21 @@ export async function getYearlySeries(query?: {
 }): Promise<AnalyticsYearlyPoint[]> {
   const res = await apiFetch<{ data: AnalyticsYearlyPoint[] }>(
     `/analytics/yearly${analyticsRangeQuery(query)}`,
+  );
+  return res.data;
+}
+
+/**
+ * Segment performance (v3.1.0): one row per seeded segment
+ * plus an unsegmented row. Money is summed as recorded, with
+ * no currency conversion, like the other analytics endpoints.
+ */
+export async function getSegmentRows(query?: {
+  from?: string;
+  to?: string;
+}): Promise<AnalyticsSegmentRow[]> {
+  const res = await apiFetch<{ data: AnalyticsSegmentRow[] }>(
+    `/analytics/segments${analyticsRangeQuery(query)}`,
   );
   return res.data;
 }

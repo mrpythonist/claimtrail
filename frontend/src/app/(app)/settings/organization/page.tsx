@@ -17,6 +17,8 @@ import {
   TIME_FORMATS,
   type Organization,
   type RegionalShow,
+  type SegmentProfile,
+  type SegmentsShow,
 } from "@/lib/types";
 
 function settingsString(
@@ -180,6 +182,8 @@ function OrganizationForm({ org }: { org: Organization }) {
       </Card>
 
       <RegionalSettingsForm org={org} />
+
+      <SegmentSettingsForm org={org} />
 
       <Card>
         <CardHeader
@@ -428,6 +432,197 @@ function RegionalSettingsForm({ org }: { org: Organization }) {
               </Button>
             )}
           </form>
+        )}
+      </CardBody>
+    </Card>
+  );
+}
+
+/**
+ * Transportation segments (v3.1.0): which segments the
+ * organization operates in and how interested it is in the
+ * rest. The form loads from GET /segments and saves each
+ * segment to PUT /segments/{key}. The profiles are in-app
+ * operational definitions, not market research, and the
+ * demand summary counts only this organization's recorded
+ * signals. Only owners and admins can change them.
+ */
+function SegmentSettingsForm({ org }: { org: Organization }) {
+  const [data, setData] = useState<SegmentsShow | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [savingKey, setSavingKey] = useState<string | null>(null);
+
+  const canEdit = canManageOrganization(org.current_user_role);
+
+  useEffect(() => {
+    let cancelled = false;
+    load().catch(() => {
+      if (!cancelled) setError("Could not load transportation segments.");
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function load() {
+    try {
+      const response = await apiFetch<{ data: SegmentsShow }>("/segments");
+      setData(response.data);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleSave(segment: SegmentProfile) {
+    setError(null);
+    setMessage(null);
+    setSavingKey(segment.key);
+    try {
+      await apiFetch<{ data: SegmentProfile }>(`/segments/${segment.key}`, {
+        method: "PUT",
+        body: {
+          operates: segment.operates,
+          interest: segment.interest,
+        },
+      });
+      // Reload so the demand summary counts the saved signal.
+      await load();
+      setMessage(`Segment settings saved for ${segment.name}.`);
+    } catch (err) {
+      setError(
+        err instanceof ApiRequestError
+          ? err.message
+          : "Something went wrong. Please try again.",
+      );
+    } finally {
+      setSavingKey(null);
+    }
+  }
+
+  function updateSegment(key: string, patch: Partial<SegmentProfile>) {
+    setData((current) =>
+      current === null
+        ? current
+        : {
+            ...current,
+            segments: current.segments.map((item) =>
+              item.key === key ? { ...item, ...patch } : item,
+            ),
+          },
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader
+        title="Transportation segments"
+        description="Which kinds of trucking this organization operates in, and how interested it is in the rest."
+      />
+      <CardBody>
+        {loading ? (
+          <p className="text-sm text-slate-600">Loading…</p>
+        ) : !data ? (
+          <Alert tone="error">
+            {error ?? "Could not load transportation segments."}
+          </Alert>
+        ) : (
+          <div className="space-y-4">
+            {message && <Alert tone="success">{message}</Alert>}
+            {error && <Alert tone="error">{error}</Alert>}
+            {!canEdit && (
+              <Alert tone="info">
+                Only owners and admins can change segment settings. Your
+                role is {org.current_user_role?.replace("_", " ") ?? "unknown"}.
+              </Alert>
+            )}
+            <p className="text-sm text-slate-500">{data.note}</p>
+            <p className="text-sm text-slate-600">
+              Operating in {data.summary.operating} of {data.summary.total}{" "}
+              segments
+              {data.summary.interested > 0
+                ? `, interested in ${data.summary.interested}`
+                : ""}
+              {data.summary.evaluating > 0
+                ? `, evaluating ${data.summary.evaluating}`
+                : ""}
+              .
+            </p>
+            {data.segments.map((segment) => (
+              <div
+                key={segment.key}
+                className="rounded-lg border border-slate-200 p-4"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h3 className="font-medium text-slate-900">
+                      {segment.name}
+                    </h3>
+                    <p className="mt-1 text-sm text-slate-600">
+                      {segment.description}
+                    </p>
+                    <p className="mt-1 text-sm text-slate-500">
+                      {segment.detention_pattern}
+                    </p>
+                    <p className="mt-2 text-sm text-slate-500">
+                      Claim categories:{" "}
+                      {segment.charge_categories.join(", ")}. Default
+                      submission window: {segment.deadline_days} days.
+                    </p>
+                  </div>
+                  {canEdit && (
+                    <Button
+                      type="button"
+                      loading={savingKey === segment.key}
+                      onClick={() => handleSave(segment)}
+                    >
+                      Save segment
+                    </Button>
+                  )}
+                </div>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <label className="flex items-center gap-2 text-sm text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={segment.operates}
+                      disabled={!canEdit}
+                      onChange={(event) =>
+                        updateSegment(segment.key, {
+                          operates: event.target.checked,
+                          interest: event.target.checked
+                            ? "operating"
+                            : segment.interest === "operating"
+                              ? null
+                              : segment.interest,
+                        })
+                      }
+                    />
+                    We operate in this segment
+                  </label>
+                  <Select
+                    id={`segment-interest-${segment.key}`}
+                    label="Interest"
+                    value={segment.interest ?? ""}
+                    onChange={(event) =>
+                      updateSegment(segment.key, {
+                        interest: event.target.value || null,
+                      })
+                    }
+                    disabled={!canEdit || segment.operates}
+                  >
+                    <option value="">Not recorded</option>
+                    {data.interests.map((interest) => (
+                      <option key={interest} value={interest}>
+                        {interest.replace("_", " ")}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              </div>
+            ))}
+          </div>
         )}
       </CardBody>
     </Card>

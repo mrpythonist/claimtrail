@@ -31,6 +31,7 @@ class Claim extends Model
         'shipment_id',
         'shipment_event_id',
         'claim_category',
+        'segment',
         'description',
         'requested_amount',
         'currency',

@@ -447,6 +447,42 @@ class ClaimAnalyticsService
     }
 
     /**
+     * Segment performance (v3.1.0), one row per seeded
+     * segment, including segments with no claims in the
+     * range, plus an "unsegmented" row for claims recorded
+     * without a segment. Money is summed as recorded, with
+     * no conversion, and every row carries its currencies.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function segments(Organization $organization, ?CarbonImmutable $from, ?CarbonImmutable $to): array
+    {
+        [$from, $to] = $this->resolveRange($from, $to);
+        $claims = $this->claimsInRange($organization, $from, $to);
+        $grouped = $claims->groupBy(fn (Claim $claim) => $claim->segment ?? 'unsegmented');
+
+        $rows = [];
+
+        foreach (config('segments', []) as $key => $segment) {
+            $group = $grouped->get($key, collect());
+
+            $rows[] = array_merge([
+                'segment' => $key,
+                'segment_label' => $segment['name'],
+            ], $this->performanceRow($group));
+        }
+
+        $unsegmented = $grouped->get('unsegmented', collect());
+
+        $rows[] = array_merge([
+            'segment' => 'unsegmented',
+            'segment_label' => 'Unsegmented',
+        ], $this->performanceRow($unsegmented));
+
+        return $rows;
+    }
+
+    /**
      * One series point per month in the range: claims created,
      * submitted, paid, and rejected in that month, with money
      * and the recovery rate for the month.

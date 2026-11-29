@@ -55,6 +55,7 @@ use App\Http\Controllers\Api\V1\PasswordResetController;
 use App\Http\Controllers\Api\V1\PublicPlanController;
 use App\Http\Controllers\Api\V1\ReconciliationController;
 use App\Http\Controllers\Api\V1\RegionalController;
+use App\Http\Controllers\Api\V1\SegmentController;
 use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\RetentionController;
 use App\Http\Controllers\Api\V1\SavedViewController;
@@ -153,6 +154,14 @@ Route::prefix('v1')->middleware('correlation')->group(function () {
             Route::get('/regional/format', [RegionalController::class, 'format']);
             Route::post('/regional/convert', [RegionalController::class, 'convert']);
             Route::get('/regional/workflows', [RegionalController::class, 'workflows']);
+
+            // Transportation segments (v3.1.0): the seeded
+            // segment profiles, the organization's per-segment
+            // configuration and demand signals, and the segment
+            // workflow templates.
+            Route::get('/segments', [SegmentController::class, 'show']);
+            Route::put('/segments/{segment}', [SegmentController::class, 'update']);
+            Route::get('/segments/workflows', [SegmentController::class, 'workflows']);
 
             Route::get('/saved-views', [SavedViewController::class, 'index']);
             Route::post('/saved-views', [SavedViewController::class, 'store']);
@@ -504,6 +513,7 @@ Route::prefix('v1')->middleware('correlation')->group(function () {
             // no conversion, and every average carries its
             // sample size.
             Route::get('/analytics/overview', [AnalyticsController::class, 'overview']);
+            Route::get('/analytics/segments', [AnalyticsController::class, 'segments']);
             Route::get('/analytics/brokers', [AnalyticsController::class, 'brokers']);
             Route::get('/analytics/carriers', [AnalyticsController::class, 'carriers']);
             Route::get('/analytics/carrier-financials', [AnalyticsController::class, 'carrierFinancials']);
