@@ -4,10 +4,9 @@ The last version of Phase 8 (Market Expansion). Phase 8
 is COMPLETE with this version: v3.0.0 Internationalization,
 v3.1.0 New Transportation Markets, v3.2.0 Predictive
 Analytics, and v3.3.0 Mature Platform. What remains is the
-Final Business Readiness list in `MASTER-CHECKLIST.md`
-(real pilot customers, real billing, production
-monitoring, paying customers) — all items only Aqib can
-do, none of them built here.
+Final Business Readiness list (real pilot customers, real
+billing, production monitoring, paying customers) — all
+items only Aqib can do, none of them built here.
 
 Mature Platform extends the systems from earlier versions
 rather than adding new product areas: the v2.1.1
