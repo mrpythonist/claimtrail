@@ -261,4 +261,4 @@ frontend/Dockerfile
 
 ## License
 
-Proprietary. All rights reserved.
+MIT. See [LICENSE](LICENSE).
